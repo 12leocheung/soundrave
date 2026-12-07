@@ -44,6 +44,9 @@
   let inputTimer = 0;
   let tempoTimer = 0;
   let punkVoice = null;
+  let workletReady = false;
+  let workletTried = false;
+  let startingPlay = false;
 
   /* ---------------- canvas ---------------- */
 
@@ -96,6 +99,18 @@
     const midi = Math.round(69 + 12 * Math.log2(hz / 440));
     const pc = ((midi % 12) + 12) % 12;
     return M.NOTE_NAMES[pc] + (Math.floor(midi / 12) - 1);
+  }
+
+  // The monostable pulse width, in seconds. It drifts every couple of beats
+  // like someone nudging the second knob on the console.
+  function punkWidth(x) {
+    return 0.0012 + 0.0024 * (0.5 + 0.5 * M.noise(Math.floor(x / 2)));
+  }
+
+  // What the divider actually puts out: the astable rate divided down by the
+  // pulse width, because triggers during a pulse are ignored.
+  function punkOutputHz(astable, width) {
+    return astable / Math.max(1, Math.ceil(width * astable));
   }
 
   function draw(playX) {
@@ -297,51 +312,71 @@
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
   }
 
-  /* Atari punk voice: one continuous 555-style square, its pitch stepped by
-     the formula and warbled by a second timer. No envelope per step. */
-  function createPunkVoice(when, hz) {
+  /* Atari punk voice: the real two-555 stepped tone generator lives in
+     punk-worklet.js. If the worklet cannot load, a plain square stands in. */
+  function prepareWorklet() {
+    if (workletTried || !ac || !ac.audioWorklet) return Promise.resolve(workletReady);
+    workletTried = true;
+    return ac.audioWorklet.addModule('punk-worklet.js?v=5')
+      .then(function () { workletReady = true; return true; })
+      .catch(function () { workletReady = false; return false; });
+  }
+
+  function createPunkVoice(when, astable, width) {
+    if (!workletReady) {
+      createPunkFallback(when, punkOutputHz(astable, width));
+      return;
+    }
+
+    const node = new AudioWorkletNode(ac, 'apc', {
+      numberOfInputs: 0,
+      numberOfOutputs: 1,
+      outputChannelCount: [1]
+    });
+
+    const hp = ac.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.value = 80;
+    const lp = ac.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 9000;
+
+    node.connect(hp);
+    hp.connect(lp);
+    lp.connect(master);
+
+    const level = node.parameters.get('level');
+    level.setValueAtTime(0, when);
+    level.linearRampToValueAtTime(0.14, when + 0.02);
+    node.parameters.get('freq').setValueAtTime(astable, when);
+    node.parameters.get('width').setValueAtTime(width, when);
+
+    punkVoice = { node: node, level: level };
+  }
+
+  function createPunkFallback(when, hz) {
     const osc = ac.createOscillator();
     osc.type = 'square';
     osc.frequency.setValueAtTime(hz, when);
-
-    const lfo = ac.createOscillator();
-    lfo.type = 'triangle';
-    lfo.frequency.setValueAtTime(6, when);
-
-    const depth = ac.createGain();
-    depth.gain.setValueAtTime(hz * 0.05, when);
-
-    const filter = ac.createBiquadFilter();
-    filter.type = 'lowpass';
-    filter.frequency.value = 8000;
-
     const amp = ac.createGain();
     amp.gain.setValueAtTime(0.0001, when);
-    amp.gain.linearRampToValueAtTime(0.055, when + 0.015);
-
-    lfo.connect(depth);
-    depth.connect(osc.frequency);
-    osc.connect(filter);
-    filter.connect(amp);
+    amp.gain.linearRampToValueAtTime(0.05, when + 0.02);
+    osc.connect(amp);
     amp.connect(master);
-
     osc.start(when);
-    lfo.start(when);
-    punkVoice = { osc: osc, lfo: lfo, depth: depth, amp: amp };
+    punkVoice = { osc: osc, amp: amp };
   }
 
-  function schedulePunk(hz, when, x) {
-    if (!punkVoice) createPunkVoice(when, hz);
-    const osc = punkVoice.osc;
+  function schedulePunk(astable, when, x) {
+    const width = punkWidth(x);
+    if (!punkVoice) createPunkVoice(when, astable, width);
 
-    // each step is a little downward zap, not a new note
-    osc.frequency.cancelScheduledValues(when);
-    osc.frequency.setValueAtTime(hz * 1.35, when);
-    osc.frequency.exponentialRampToValueAtTime(hz, when + 0.03);
-
-    // second timer squelch
-    punkVoice.depth.gain.setValueAtTime(hz * (0.03 + Math.abs(M.noise(x * 5)) * 0.05), when);
-    punkVoice.lfo.frequency.setValueAtTime(4 + Math.abs(M.noise(x * 2)) * 9, when);
+    if (punkVoice && punkVoice.node) {
+      punkVoice.node.parameters.get('freq').setValueAtTime(astable, when);
+      punkVoice.node.parameters.get('width').setValueAtTime(width, when);
+    } else if (punkVoice && punkVoice.osc) {
+      punkVoice.osc.frequency.setValueAtTime(punkOutputHz(astable, width), when);
+    }
   }
 
   function killPunkVoice() {
@@ -350,13 +385,26 @@
     punkVoice = null;
     if (!ac) return;
     const now = ac.currentTime;
-    try {
-      voice.amp.gain.cancelScheduledValues(now);
-      voice.amp.gain.setValueAtTime(Math.max(0.0001, voice.amp.gain.value), now);
-      voice.amp.gain.linearRampToValueAtTime(0.0001, now + 0.02);
-      voice.osc.stop(now + 0.06);
-      voice.lfo.stop(now + 0.06);
-    } catch (e) { /* already stopped */ }
+
+    if (voice.node) {
+      try {
+        voice.level.cancelScheduledValues(now);
+        voice.level.setValueAtTime(Math.max(0, voice.level.value), now);
+        voice.level.linearRampToValueAtTime(0, now + 0.02);
+      } catch (e) { /* already stopped */ }
+      setTimeout(function () {
+        try { voice.node.disconnect(); } catch (e) { /* gone */ }
+      }, 160);
+    }
+
+    if (voice.osc) {
+      try {
+        voice.amp.gain.cancelScheduledValues(now);
+        voice.amp.gain.setValueAtTime(Math.max(0.0001, voice.amp.gain.value), now);
+        voice.amp.gain.linearRampToValueAtTime(0.0001, now + 0.02);
+        voice.osc.stop(now + 0.06);
+      } catch (e) { /* already stopped */ }
+    }
   }
 
   function playVoice(freq, when, dur) {
@@ -473,33 +521,46 @@
     return ((beat % XMAX) + XMAX) % XMAX;
   }
 
-  function startPlay() {
+  async function startPlay() {
+    if (playing || startingPlay) return;
     if (!evalFn) {
       applyFormula();
       if (!evalFn) return;
     }
-    initAudio();
-    if (ac.state === 'suspended') ac.resume();
+    startingPlay = true;
+    try {
+      initAudio();
+      if (ac.state === 'suspended') ac.resume();
+      await prepareWorklet();
 
-    const now = ac.currentTime;
-    master.gain.cancelScheduledValues(now);
-    master.gain.setValueAtTime(0.85, now);
+      const now = ac.currentTime;
+      master.gain.cancelScheduledValues(now);
+      master.gain.setValueAtTime(0.85, now);
 
-    playing = true;
-    originBeat = 0;
-    originTime = now + 0.08;
-    stepCursor = 0;
-    nextStepTime = originTime;
+      playing = true;
+      originBeat = 0;
+      originTime = now + 0.08;
+      stepCursor = 0;
+      nextStepTime = originTime;
 
-    playBtn.textContent = '\u25A0 stop';
-    playBtn.classList.add('playing');
+      playBtn.textContent = '\u25A0 stop';
+      playBtn.classList.add('playing');
 
-    clearInterval(schedTimer);
-    schedTimer = setInterval(scheduleAhead, 25);
-    scheduleAhead();
+      clearInterval(schedTimer);
+      schedTimer = setInterval(scheduleAhead, 25);
+      scheduleAhead();
 
-    cancelAnimationFrame(rafId);
-    drawLoop();
+      cancelAnimationFrame(rafId);
+      drawLoop();
+    } catch (e) {
+      playing = false;
+      playBtn.textContent = '\u25B6 play';
+      playBtn.classList.remove('playing');
+      clearInterval(schedTimer);
+      schedTimer = null;
+    } finally {
+      startingPlay = false;
+    }
   }
 
   function stopPlay() {
@@ -550,7 +611,8 @@
     const raw = valueAt(sx);
 
     if (modeEl.value === 'punk') {
-      const hz = punkFreq(raw);
+      const astable = punkFreq(raw);
+      const hz = punkOutputHz(astable, punkWidth(sx));
       noteOut.textContent = nameForHz(hz);
       freqOut.textContent = Math.round(hz) + ' Hz';
       return;
@@ -610,6 +672,7 @@
     scaleEl.closest('.ctrl').classList.toggle('off', isPunk);
     toneEl.closest('.ctrl').classList.toggle('off', isPunk);
     drumsEl.closest('.check').classList.toggle('off', isPunk);
+    if (isPunk) prepareWorklet();
     if (!isPunk) killPunkVoice();
     if (evalFn) refresh();
   }
