@@ -43,6 +43,7 @@
   let lastReadout = 0;
   let inputTimer = 0;
   let tempoTimer = 0;
+  let punkVoice = null;
 
   /* ---------------- canvas ---------------- */
 
@@ -77,11 +78,24 @@
     return v == null ? 0 : v;
   }
 
-  // Melodic mode snaps to the scale; punk mode rounds to the nearest fret.
+  // Dot positions on the graph. Punk keeps the raw, continuous pitch.
   function pitchFor(raw) {
     const v = raw == null ? 0 : raw;
-    if (modeEl.value === 'punk') return M.clamp(Math.round(v), -24, 24);
+    if (modeEl.value === 'punk') return M.clamp(v, -24, 24);
     return M.quantize(v, scaleEl.value);
+  }
+
+  // Atari punk tuning: wide, non-musical range. y = 0 sits at ~220 Hz and
+  // every 6 semitones of graph height doubles the frequency.
+  function punkFreq(raw) {
+    const v = M.clamp(raw == null ? 0 : raw, -24, 24);
+    return M.clamp(55 * Math.pow(2, (v + 12) / 6), 45, 1800);
+  }
+
+  function nameForHz(hz) {
+    const midi = Math.round(69 + 12 * Math.log2(hz / 440));
+    const pc = ((midi % 12) + 12) % 12;
+    return M.NOTE_NAMES[pc] + (Math.floor(midi / 12) - 1);
   }
 
   function draw(playX) {
@@ -283,40 +297,66 @@
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
   }
 
-  function playPunk(freq, when, dur, x) {
-    const gate = M.clamp(dur * 0.62, 0.035, 0.12);
+  /* Atari punk voice: one continuous 555-style square, its pitch stepped by
+     the formula and warbled by a second timer. No envelope per step. */
+  function createPunkVoice(when, hz) {
+    const osc = ac.createOscillator();
+    osc.type = 'square';
+    osc.frequency.setValueAtTime(hz, when);
+
+    const lfo = ac.createOscillator();
+    lfo.type = 'triangle';
+    lfo.frequency.setValueAtTime(6, when);
+
+    const depth = ac.createGain();
+    depth.gain.setValueAtTime(hz * 0.05, when);
 
     const filter = ac.createBiquadFilter();
     filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(M.clamp(freq * 8, 1800, 6500), when);
-    filter.Q.value = 0.8;
+    filter.frequency.value = 8000;
 
     const amp = ac.createGain();
     amp.gain.setValueAtTime(0.0001, when);
-    amp.gain.linearRampToValueAtTime(0.075, when + 0.003);
-    amp.gain.setValueAtTime(0.075, when + gate);
-    amp.gain.linearRampToValueAtTime(0.0001, when + gate + 0.018);
+    amp.gain.linearRampToValueAtTime(0.055, when + 0.015);
 
+    lfo.connect(depth);
+    depth.connect(osc.frequency);
+    osc.connect(filter);
     filter.connect(amp);
     amp.connect(master);
 
-    const wobble = M.noise(x * 9);
-    [
-      { f: freq, detune: -10 + wobble * 18, level: 1 },
-      { f: freq * 2, detune: 14 - wobble * 18, level: 0.35 }
-    ].forEach(function (voice) {
-      const osc = ac.createOscillator();
-      const level = ac.createGain();
-      osc.type = 'square';
-      osc.frequency.setValueAtTime(voice.f * 1.06, when);
-      osc.frequency.exponentialRampToValueAtTime(voice.f, when + 0.035);
-      osc.detune.setValueAtTime(voice.detune, when);
-      level.gain.value = voice.level;
-      osc.connect(level);
-      level.connect(filter);
-      osc.start(when);
-      osc.stop(when + gate + 0.1);
-    });
+    osc.start(when);
+    lfo.start(when);
+    punkVoice = { osc: osc, lfo: lfo, depth: depth, amp: amp };
+  }
+
+  function schedulePunk(hz, when, x) {
+    if (!punkVoice) createPunkVoice(when, hz);
+    const osc = punkVoice.osc;
+
+    // each step is a little downward zap, not a new note
+    osc.frequency.cancelScheduledValues(when);
+    osc.frequency.setValueAtTime(hz * 1.35, when);
+    osc.frequency.exponentialRampToValueAtTime(hz, when + 0.03);
+
+    // second timer squelch
+    punkVoice.depth.gain.setValueAtTime(hz * (0.03 + Math.abs(M.noise(x * 5)) * 0.05), when);
+    punkVoice.lfo.frequency.setValueAtTime(4 + Math.abs(M.noise(x * 2)) * 9, when);
+  }
+
+  function killPunkVoice() {
+    if (!punkVoice) return;
+    const voice = punkVoice;
+    punkVoice = null;
+    if (!ac) return;
+    const now = ac.currentTime;
+    try {
+      voice.amp.gain.cancelScheduledValues(now);
+      voice.amp.gain.setValueAtTime(Math.max(0.0001, voice.amp.gain.value), now);
+      voice.amp.gain.linearRampToValueAtTime(0.0001, now + 0.02);
+      voice.osc.stop(now + 0.06);
+      voice.lfo.stop(now + 0.06);
+    } catch (e) { /* already stopped */ }
   }
 
   function playVoice(freq, when, dur) {
@@ -398,10 +438,14 @@
   function scheduleStep(step, when) {
     const dur = 60 / Number(bpmEl.value) / SPB;
     const x = (((step / SPB) % XMAX) + XMAX) % XMAX;
-    const semi = pitchFor(valueAt(x));
-    const freq = M.noteFor(semi).freq;
-    if (modeEl.value === 'punk') playPunk(freq, when, dur, x);
-    else playVoice(freq, when, dur);
+    const raw = valueAt(x);
+
+    if (modeEl.value === 'punk') {
+      schedulePunk(punkFreq(raw), when, x);
+      return;
+    }
+
+    playVoice(M.noteFor(M.quantize(raw, scaleEl.value)).freq, when, dur);
 
     if (drumsEl.checked) {
       const s = ((step % TOTAL) + TOTAL) % TOTAL;
@@ -460,6 +504,7 @@
 
   function stopPlay() {
     playing = false;
+    killPunkVoice();
     clearInterval(schedTimer);
     schedTimer = null;
     cancelAnimationFrame(rafId);
@@ -502,8 +547,16 @@
     }
     const stepIdx = Math.floor((x + 1e-9) * SPB);
     const sx = (stepIdx / SPB) % XMAX;
-    const semi = pitchFor(valueAt(sx));
-    const info = M.noteFor(semi);
+    const raw = valueAt(sx);
+
+    if (modeEl.value === 'punk') {
+      const hz = punkFreq(raw);
+      noteOut.textContent = nameForHz(hz);
+      freqOut.textContent = Math.round(hz) + ' Hz';
+      return;
+    }
+
+    const info = M.noteFor(M.quantize(raw, scaleEl.value));
     noteOut.textContent = info.name;
     freqOut.textContent = info.freq.toFixed(1) + ' Hz';
   }
@@ -550,11 +603,14 @@
   if (!modeEl.value) modeEl.value = 'melodic';
 
   function syncMode() {
-    const punk = modeEl.value === 'punk';
-    scaleEl.disabled = punk;
-    toneEl.disabled = punk;
-    scaleEl.closest('.ctrl').classList.toggle('off', punk);
-    toneEl.closest('.ctrl').classList.toggle('off', punk);
+    const isPunk = modeEl.value === 'punk';
+    scaleEl.disabled = isPunk;
+    toneEl.disabled = isPunk;
+    drumsEl.disabled = isPunk;
+    scaleEl.closest('.ctrl').classList.toggle('off', isPunk);
+    toneEl.closest('.ctrl').classList.toggle('off', isPunk);
+    drumsEl.closest('.check').classList.toggle('off', isPunk);
+    if (!isPunk) killPunkVoice();
     if (evalFn) refresh();
   }
 

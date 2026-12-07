@@ -9,7 +9,7 @@ Type a math formula, press play, and hear it become a beat. The y-axis is pitch;
 - `x` is time in beats, from `0` to `16` (the loop length).
 - `f(x)` is pitch in semitones above middle C: `0` = C4, `12` = C5.
 - The formula is sampled on every 16th note. In **melodic** mode it snaps to the selected scale, so it always stays in key.
-- **atari punk** mode drops the scale and the tone choice: pitch rounds to the nearest semitone and plays through detuned square waves with a short pitch drop and a hard gate, for raw 555-style bleeps.
+- **atari punk** mode drops the scale, tone and drums: one continuous square wave (the 555) with a wide, non-musical tuning, its pitch stepped by the formula and warbled by a second timer, plus a short downward zap on every step.
 - Audio is synthesized live with the Web Audio API (no samples): a plucked voice (or square-wave punk voice) per step plus optional kick, snare and hats.
 - The graph is drawn on a canvas; the black portion is what has played, the grey part is what is coming.
 

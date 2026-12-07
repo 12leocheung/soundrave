@@ -253,6 +253,9 @@ select:disabled { opacity: 0.35; cursor: not-allowed; }
   transform: rotate(-45deg) translateY(-1px);
 }
 
+.check.off { opacity: 0.4; }
+.check input:disabled { cursor: not-allowed; }
+
 /* ---------- graph ---------- */
 
 .graph { padding: 14px 14px 10px; }
