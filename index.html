@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>soundrave</title>
+  <meta name="description" content="Type a math formula, press play, and hear the wave become a beat.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23111'/%3E%3Cpath d='M4 17c3-9 5-9 8 0s5 9 8 0 5-9 8 0' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="wrap">
+  <header>
+    <h1>soundrave</h1>
+    <p class="tag">type a formula. press play. it's a song.</p>
+  </header>
+
+  <section class="card composer">
+    <label class="fld" for="formula">
+      <span class="fx">f(x) =</span>
+      <input id="formula" type="text" spellcheck="false" autocomplete="off" autocapitalize="off" value="sin(x * 1.5) * 6 + sin(x * 4) * 2">
+    </label>
+    <p class="err" id="error" role="alert" hidden></p>
+
+    <div class="controls">
+      <button class="btn" id="play" type="button">&#9654; play</button>
+      <span class="hint">or hit <kbd>space</kbd></span>
+
+      <div class="ctrl">
+        <label for="bpm">bpm <output id="bpmValue">120</output></label>
+        <input id="bpm" type="range" min="60" max="180" step="1" value="120">
+      </div>
+
+      <div class="ctrl">
+        <label for="scale">scale</label>
+        <select id="scale"></select>
+      </div>
+
+      <div class="ctrl">
+        <label for="tone">sound</label>
+        <select id="tone"></select>
+      </div>
+
+      <label class="check" for="beat">
+        <input id="beat" type="checkbox" checked>
+        <span>drums</span>
+      </label>
+    </div>
+  </section>
+
+  <section class="card graph">
+    <div class="graph-head">
+      <span class="kicker">the wave</span>
+      <span class="readout"><b id="noteOut">&mdash;</b><span id="freqOut"></span></span>
+    </div>
+    <canvas id="wave" aria-label="Your formula drawn as a wave. A playhead sweeps left to right while the audio plays.">Your formula will be drawn here.</canvas>
+    <p class="axis-note">x = time in beats &middot; y = pitch in semitones &middot; 12 = one octave</p>
+  </section>
+
+  <section class="sheet">
+    <div class="sheet-head">
+      <h2>cheat sheet</h2>
+      <p>tap any line to try it</p>
+    </div>
+    <p class="intro">f(x) is the pitch at time x. x runs from 0 to 16 beats, and f(x) is measured in semitones &mdash; 0 is middle C, 12 is the C above it. Each 16th note snaps to the scale, so it always stays in key.</p>
+    <div id="cheat"></div>
+    <p class="more">the toolbox also has sinh, cosh, asin, acos, atan, atan2, ceil, cbrt, log2, log10, smoothstep(a, b, x) and mix(a, b, t).</p>
+  </section>
+
+  <section class="examples">
+    <div class="sheet-head">
+      <h2>try one</h2>
+      <p>or steal a formula</p>
+    </div>
+    <div class="pills" id="pills"></div>
+  </section>
+
+  <footer>built with the web audio api &middot; no samples, just math</footer>
+</main>
+<script src="math.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
