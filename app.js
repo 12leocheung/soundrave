@@ -14,6 +14,7 @@
   const playBtn = document.getElementById('play');
   const bpmEl = document.getElementById('bpm');
   const bpmOut = document.getElementById('bpmValue');
+  const modeEl = document.getElementById('mode');
   const scaleEl = document.getElementById('scale');
   const toneEl = document.getElementById('tone');
   const drumsEl = document.getElementById('beat');
@@ -74,6 +75,13 @@
     if (!evalFn) return 0;
     const v = evalFn(x);
     return v == null ? 0 : v;
+  }
+
+  // Melodic mode snaps to the scale; punk mode rounds to the nearest fret.
+  function pitchFor(raw) {
+    const v = raw == null ? 0 : raw;
+    if (modeEl.value === 'punk') return M.clamp(Math.round(v), -24, 24);
+    return M.quantize(v, scaleEl.value);
   }
 
   function draw(playX) {
@@ -218,7 +226,7 @@
     steps = [];
     for (let i = 0; i < TOTAL; i++) {
       const x = i / SPB;
-      steps.push({ x: x, semi: M.quantize(valueAt(x), scaleEl.value) });
+      steps.push({ x: x, semi: pitchFor(valueAt(x)) });
     }
 
     curve = [];
@@ -273,6 +281,42 @@
     noiseBuf = ac.createBuffer(1, Math.floor(ac.sampleRate * 0.25), ac.sampleRate);
     const data = noiseBuf.getChannelData(0);
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+  }
+
+  function playPunk(freq, when, dur, x) {
+    const gate = M.clamp(dur * 0.62, 0.035, 0.12);
+
+    const filter = ac.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(M.clamp(freq * 8, 1800, 6500), when);
+    filter.Q.value = 0.8;
+
+    const amp = ac.createGain();
+    amp.gain.setValueAtTime(0.0001, when);
+    amp.gain.linearRampToValueAtTime(0.075, when + 0.003);
+    amp.gain.setValueAtTime(0.075, when + gate);
+    amp.gain.linearRampToValueAtTime(0.0001, when + gate + 0.018);
+
+    filter.connect(amp);
+    amp.connect(master);
+
+    const wobble = M.noise(x * 9);
+    [
+      { f: freq, detune: -10 + wobble * 18, level: 1 },
+      { f: freq * 2, detune: 14 - wobble * 18, level: 0.35 }
+    ].forEach(function (voice) {
+      const osc = ac.createOscillator();
+      const level = ac.createGain();
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(voice.f * 1.06, when);
+      osc.frequency.exponentialRampToValueAtTime(voice.f, when + 0.035);
+      osc.detune.setValueAtTime(voice.detune, when);
+      level.gain.value = voice.level;
+      osc.connect(level);
+      level.connect(filter);
+      osc.start(when);
+      osc.stop(when + gate + 0.1);
+    });
   }
 
   function playVoice(freq, when, dur) {
@@ -354,8 +398,10 @@
   function scheduleStep(step, when) {
     const dur = 60 / Number(bpmEl.value) / SPB;
     const x = (((step / SPB) % XMAX) + XMAX) % XMAX;
-    const semi = M.quantize(valueAt(x), scaleEl.value);
-    playVoice(M.noteFor(semi).freq, when, dur);
+    const semi = pitchFor(valueAt(x));
+    const freq = M.noteFor(semi).freq;
+    if (modeEl.value === 'punk') playPunk(freq, when, dur, x);
+    else playVoice(freq, when, dur);
 
     if (drumsEl.checked) {
       const s = ((step % TOTAL) + TOTAL) % TOTAL;
@@ -456,7 +502,7 @@
     }
     const stepIdx = Math.floor((x + 1e-9) * SPB);
     const sx = (stepIdx / SPB) % XMAX;
-    const semi = M.quantize(valueAt(sx), scaleEl.value);
+    const semi = pitchFor(valueAt(sx));
     const info = M.noteFor(semi);
     noteOut.textContent = info.name;
     freqOut.textContent = info.freq.toFixed(1) + ' Hz';
@@ -491,6 +537,25 @@
     toneEl.appendChild(opt);
   });
   toneEl.value = 'saw';
+
+  [['melodic', 'melodic'], ['punk', 'atari punk']].forEach((pair) => {
+    const opt = document.createElement('option');
+    opt.value = pair[0];
+    opt.textContent = pair[1];
+    modeEl.appendChild(opt);
+  });
+  modeEl.value = 'melodic';
+
+  function syncMode() {
+    const punk = modeEl.value === 'punk';
+    scaleEl.disabled = punk;
+    toneEl.disabled = punk;
+    scaleEl.closest('.ctrl').classList.toggle('off', punk);
+    toneEl.closest('.ctrl').classList.toggle('off', punk);
+    if (evalFn) refresh();
+  }
+
+  modeEl.addEventListener('change', syncMode);
 
   playBtn.addEventListener('click', () => {
     if (playing) stopPlay();
@@ -640,6 +705,7 @@
   /* ---------------- go ---------------- */
 
   sizeCanvas();
+  syncMode();
   applyFormula();
   draw(null);
 })();

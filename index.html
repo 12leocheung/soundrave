@@ -23,28 +23,37 @@
     <p class="err" id="error" role="alert" hidden></p>
 
     <div class="controls">
-      <button class="btn" id="play" type="button">&#9654; play</button>
-      <span class="hint">or hit <kbd>space</kbd></span>
+      <div class="crow">
+        <button class="btn" id="play" type="button">&#9654; play</button>
+        <span class="hint">or hit <kbd>space</kbd></span>
 
-      <div class="ctrl">
-        <label for="bpm">bpm <output id="bpmValue">120</output></label>
-        <input id="bpm" type="range" min="60" max="180" step="1" value="120">
+        <div class="ctrl">
+          <label for="bpm">bpm <output id="bpmValue">120</output></label>
+          <input id="bpm" type="range" min="60" max="180" step="1" value="120">
+        </div>
+
+        <div class="ctrl">
+          <label for="mode">mode</label>
+          <select id="mode"></select>
+        </div>
       </div>
 
-      <div class="ctrl">
-        <label for="scale">scale</label>
-        <select id="scale"></select>
-      </div>
+      <div class="crow">
+        <div class="ctrl">
+          <label for="scale">scale</label>
+          <select id="scale"></select>
+        </div>
 
-      <div class="ctrl">
-        <label for="tone">sound</label>
-        <select id="tone"></select>
-      </div>
+        <div class="ctrl">
+          <label for="tone">sound</label>
+          <select id="tone"></select>
+        </div>
 
-      <label class="check" for="beat">
-        <input id="beat" type="checkbox" checked>
-        <span>drums</span>
-      </label>
+        <label class="check" for="beat">
+          <input id="beat" type="checkbox" checked>
+          <span>drums</span>
+        </label>
+      </div>
     </div>
   </section>
 
@@ -62,7 +71,7 @@
       <h2>cheat sheet</h2>
       <p>tap any line to try it</p>
     </div>
-    <p class="intro">f(x) is the pitch at time x. x runs from 0 to 16 beats, and f(x) is measured in semitones &mdash; 0 is middle C, 12 is the C above it. Each 16th note snaps to the scale, so it always stays in key.</p>
+    <p class="intro">f(x) is the pitch at time x. x runs from 0 to 16 beats, and f(x) is measured in semitones &mdash; 0 is middle C, 12 is the C above it. Each 16th note snaps to the scale, so it always stays in key. Switch mode to atari punk to drop the scale and get raw, buzzy square-wave bleeps instead.</p>
     <div id="cheat"></div>
     <p class="more">the toolbox also has sinh, cosh, asin, acos, atan, atan2, ceil, cbrt, log2, log10, smoothstep(a, b, x) and mix(a, b, t).</p>
   </section>
