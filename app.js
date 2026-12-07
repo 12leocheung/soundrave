@@ -538,13 +538,16 @@
   });
   toneEl.value = 'saw';
 
-  [['melodic', 'melodic'], ['punk', 'atari punk']].forEach((pair) => {
-    const opt = document.createElement('option');
-    opt.value = pair[0];
-    opt.textContent = pair[1];
-    modeEl.appendChild(opt);
-  });
-  modeEl.value = 'melodic';
+  // Options are in the HTML; only add them if a stripped-down page has none.
+  if (!modeEl.options.length) {
+    [['melodic', 'melodic'], ['punk', 'atari punk']].forEach((pair) => {
+      const opt = document.createElement('option');
+      opt.value = pair[0];
+      opt.textContent = pair[1];
+      modeEl.appendChild(opt);
+    });
+  }
+  if (!modeEl.value) modeEl.value = 'melodic';
 
   function syncMode() {
     const punk = modeEl.value === 'punk';
