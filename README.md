@@ -12,6 +12,19 @@ Type a math formula, press play, and hear it become a beat. The y-axis is pitch;
 - **atari punk** mode drops the scale, tone and drums and runs the real stepped-tone circuit in an AudioWorklet: an astable 555 fires at the frequency the graph asks for, a monostable one-shot holds for a drifting pulse width and ignores triggers while high, so the output drops into divided pitch steps like the hardware.
 - Audio is synthesized live with the Web Audio API (no samples): a plucked voice (or square-wave punk voice) per step plus optional kick, snare and hats.
 - The graph is drawn on a canvas; the black portion is what has played, the grey part is what is coming.
+- The **what actually plays** strip under the graph compares the smooth formula with the pitch each 16th really produces — snapped notes in melodic mode, divided pulses in punk mode.
+
+## Atari punk knobs
+
+Shown only in punk mode:
+
+- **width** — the monostable pulse width in ms. The longer the pulse, the more triggers get swallowed, so the tone drops in coarser steps.
+- **tune** — shifts the whole tone up or down in semitones without touching the formula.
+- **drift** — how far the pulse width wanders every couple of beats. `0` is a rock-steady tone; high values squelch and warble.
+
+## Sharing
+
+The formula, mode, bpm, scale and punk knobs are mirrored into the URL hash, so any setup can be linked. **share** copies the current link; pasting it reopens the exact same sound.
 
 Everything is plain HTML/CSS/JS with no build step. Open `index.html` or visit the Pages URL.
 
@@ -20,5 +33,5 @@ Everything is plain HTML/CSS/JS with no build step. Open `index.html` or visit t
 - `index.html` — page structure
 - `style.css` — black & white styling
 - `math.js` — formula compiler, scales, note math (no DOM)
-- `app.js` — audio engine, canvas graph, UI wiring
+- `app.js` — audio engine, canvas graph, scope strip, UI wiring, URL state
 - `punk-worklet.js` — AudioWorklet emulating the two-555 stepped tone generator

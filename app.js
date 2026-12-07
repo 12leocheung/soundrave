@@ -23,12 +23,27 @@
   const cvs = document.getElementById('wave');
   const ctx = cvs.getContext('2d');
   const fldEl = document.querySelector('.fld');
+  const shareBtn = document.getElementById('share');
+  const punkRow = document.getElementById('punkRow');
+  const punkWidthEl = document.getElementById('punkWidth');
+  const punkWidthOut = document.getElementById('punkWidthOut');
+  const punkTuneEl = document.getElementById('punkTune');
+  const punkTuneOut = document.getElementById('punkTuneOut');
+  const punkDriftEl = document.getElementById('punkDrift');
+  const punkDriftOut = document.getElementById('punkDriftOut');
+  const scope = document.getElementById('scope');
+  const sctx = scope.getContext('2d');
+  const scopeNote = document.getElementById('scopeNote');
 
   /* ---------------- state ---------------- */
 
   let evalFn = null;
   let steps = [];
   let curve = [];
+
+  // Atari punk console knobs: the monostable pulse width in ms, a tuning offset
+  // in semitones, and how far the second knob drifts while it runs.
+  const punk = { widthMs: 1.6, tune: 0, drift: 0.5 };
 
   let ac = null;
   let master = null;
@@ -47,6 +62,7 @@
   let workletReady = false;
   let workletTried = false;
   let startingPlay = false;
+  let shareTimer = 0;
 
   /* ---------------- canvas ---------------- */
 
@@ -91,8 +107,8 @@
   // Atari punk tuning: wide, non-musical range. y = 0 sits at ~220 Hz and
   // every 6 semitones of graph height doubles the frequency.
   function punkFreq(raw) {
-    const v = M.clamp(raw == null ? 0 : raw, -24, 24);
-    return M.clamp(55 * Math.pow(2, (v + 12) / 6), 45, 1800);
+    const v = M.clamp(raw == null ? 0 : raw, -24, 24) + punk.tune;
+    return M.clamp(55 * Math.pow(2, (v + 12) / 6), 30, 4000);
   }
 
   function nameForHz(hz) {
@@ -104,7 +120,9 @@
   // The monostable pulse width, in seconds. It drifts every couple of beats
   // like someone nudging the second knob on the console.
   function punkWidth(x) {
-    return 0.0012 + 0.0024 * (0.5 + 0.5 * M.noise(Math.floor(x / 2)));
+    const base = punk.widthMs / 1000;
+    const wob = M.noise(Math.floor(x / 2));
+    return M.clamp(base * (1 + punk.drift * 1.2 * wob), 0.0002, 0.02);
   }
 
   // What the divider actually puts out: the astable rate divided down by the
@@ -225,6 +243,111 @@
       ctx.strokeStyle = '#ffffff';
       ctx.stroke();
     }
+
+    drawScope(playX);
+  }
+
+  /* ---------------- scope ---------------- */
+
+  let SW = 0;
+  let SH = 0;
+
+  function sizeScope() {
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    SW = scope.clientWidth;
+    SH = scope.clientHeight;
+    scope.width = Math.max(1, Math.round(SW * dpr));
+    scope.height = Math.max(1, Math.round(SH * dpr));
+    sctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  // A strip comparing the smooth formula with what each 16th really plays:
+  // melodic snaps to the scale, punk gets divided down by the pulse width.
+  function drawScope(playX) {
+    if (!scope.clientWidth) return;
+    if (scope.clientWidth !== SW || scope.clientHeight !== SH) sizeScope();
+
+    sctx.clearRect(0, 0, SW, SH);
+    if (!evalFn || !steps.length) {
+      scopeNote.textContent = '';
+      return;
+    }
+
+    const isPunk = modeEl.value === 'punk';
+    const padLX = 10;
+    const padRX = 10;
+    const padY = 9;
+    const w = SW - padLX - padRX;
+    const h = SH - padY * 2;
+
+    const rawFor = function (x) {
+      const v = valueAt(x);
+      return isPunk ? Math.log2(punkFreq(v)) : M.clamp(v == null ? 0 : v, YMIN, YMAX);
+    };
+    const playFor = function (x) {
+      const v = valueAt(x);
+      if (!isPunk) return M.quantize(v, scaleEl.value);
+      return Math.log2(punkOutputHz(punkFreq(v), punkWidth(x)));
+    };
+
+    let lo = Infinity;
+    let hi = -Infinity;
+    for (let i = 0; i < steps.length; i++) {
+      const pv = playFor(steps[i].x);
+      const rv = rawFor(steps[i].x);
+      if (pv < lo) lo = pv;
+      if (pv > hi) hi = pv;
+      if (rv < lo) lo = rv;
+      if (rv > hi) hi = rv;
+    }
+    if (!(hi > lo)) { lo -= 1; hi += 1; }
+    const span = hi - lo;
+    lo -= span * 0.14;
+    hi += span * 0.14;
+
+    const sx = function (x) { return padLX + (x / XMAX) * w; };
+    const sy = function (v) { return padY + (1 - (v - lo) / (hi - lo)) * h; };
+
+    // the formula, smooth
+    const N = 240;
+    sctx.beginPath();
+    for (let i = 0; i <= N; i++) {
+      const x = (i / N) * XMAX;
+      const y = sy(rawFor(x));
+      if (i === 0) sctx.moveTo(sx(x), y);
+      else sctx.lineTo(sx(x), y);
+    }
+    sctx.strokeStyle = '#d4d4ce';
+    sctx.lineWidth = 1.4;
+    sctx.lineJoin = 'round';
+    sctx.stroke();
+
+    // what gets played, held for a 16th each
+    const stepW = XMAX / TOTAL;
+    sctx.beginPath();
+    for (let i = 0; i < steps.length; i++) {
+      const y = sy(playFor(i / SPB));
+      const x0 = sx(i * stepW);
+      const x1 = sx((i + 1) * stepW);
+      if (i === 0) sctx.moveTo(x0, y);
+      else sctx.lineTo(x0, y);
+      sctx.lineTo(x1, y);
+    }
+    sctx.strokeStyle = '#111111';
+    sctx.lineWidth = 1.8;
+    sctx.stroke();
+
+    if (playX != null) {
+      const x = sx(playX);
+      sctx.strokeStyle = 'rgba(17,17,17,0.28)';
+      sctx.lineWidth = 1;
+      sctx.beginPath();
+      sctx.moveTo(x, 2);
+      sctx.lineTo(x, SH - 2);
+      sctx.stroke();
+    }
+
+    scopeNote.textContent = isPunk ? 'divided pulses' : 'snapped to ' + scaleEl.value;
   }
 
   /* ---------------- formula ---------------- */
@@ -273,6 +396,7 @@
       evalFn = M.compile(formulaEl.value);
       setError('');
       refresh();
+      writeHash();
     } catch (err) {
       evalFn = null;
       if (playing) stopPlay();
@@ -317,7 +441,7 @@
   function prepareWorklet() {
     if (workletTried || !ac || !ac.audioWorklet) return Promise.resolve(workletReady);
     workletTried = true;
-    return ac.audioWorklet.addModule('punk-worklet.js?v=5')
+    return ac.audioWorklet.addModule('punk-worklet.js?v=6')
       .then(function () { workletReady = true; return true; })
       .catch(function () { workletReady = false; return false; });
   }
@@ -672,12 +796,145 @@
     scaleEl.closest('.ctrl').classList.toggle('off', isPunk);
     toneEl.closest('.ctrl').classList.toggle('off', isPunk);
     drumsEl.closest('.check').classList.toggle('off', isPunk);
+    punkRow.hidden = !isPunk;
     if (isPunk) prepareWorklet();
-    if (!isPunk) killPunkVoice();
+    else killPunkVoice();
     if (evalFn) refresh();
   }
 
-  modeEl.addEventListener('change', syncMode);
+  /* ---------------- punk knobs ---------------- */
+
+  function readPunkControls() {
+    punk.widthMs = Number(punkWidthEl.value);
+    punk.tune = Number(punkTuneEl.value);
+    punk.drift = Number(punkDriftEl.value) / 100;
+    punkWidthOut.textContent = punk.widthMs.toFixed(1);
+    punkTuneOut.textContent = (punk.tune > 0 ? '+' : '') + punk.tune;
+    punkDriftOut.textContent = punkDriftEl.value;
+  }
+
+  function applyPunkNow() {
+    readPunkControls();
+    if (evalFn) refresh();
+    if (!playing || !punkVoice || !punkVoice.node || !ac) return;
+    const x = currentX() == null ? 0 : currentX();
+    const now = ac.currentTime;
+    punkVoice.node.parameters.get('freq').setValueAtTime(punkFreq(valueAt(x)), now);
+    punkVoice.node.parameters.get('width').setValueAtTime(punkWidth(x), now);
+    updateReadout(x);
+  }
+
+  [punkWidthEl, punkTuneEl, punkDriftEl].forEach(function (el) {
+    el.addEventListener('input', function () {
+      applyPunkNow();
+      writeHash();
+    });
+  });
+
+  /* ---------------- shareable links ---------------- */
+
+  function writeHash() {
+    const p = new URLSearchParams();
+    p.set('f', formulaEl.value);
+    p.set('mode', modeEl.value);
+    p.set('bpm', bpmEl.value);
+    p.set('scale', scaleEl.value);
+    if (modeEl.value === 'punk') {
+      p.set('pw', punk.widthMs.toFixed(1));
+      p.set('pt', String(punk.tune));
+      p.set('pd', punkDriftEl.value);
+    }
+    try {
+      history.replaceState(null, '', '#' + p.toString());
+    } catch (e) { /* file:// or a locked-down browser */ }
+  }
+
+  function readHash() {
+    const h = location.hash.replace(/^#/, '');
+    if (!h) return;
+
+    let p;
+    try {
+      p = new URLSearchParams(h);
+    } catch (e) {
+      return;
+    }
+
+    const f = p.get('f');
+    if (f) formulaEl.value = f;
+
+    const m = p.get('mode');
+    if (m === 'melodic' || m === 'punk') modeEl.value = m;
+
+    const b = Math.round(Number(p.get('bpm')));
+    if (b >= 60 && b <= 180) {
+      bpmEl.value = String(b);
+      bpmOut.textContent = String(b);
+    }
+
+    const sc = p.get('scale');
+    if (sc && M.SCALES[sc]) scaleEl.value = sc;
+
+    const pw = Number(p.get('pw'));
+    if (p.get('pw') !== null && Number.isFinite(pw)) {
+      punkWidthEl.value = String(M.clamp(pw, 0.4, 4).toFixed(1));
+    }
+    const pt = Number(p.get('pt'));
+    if (p.get('pt') !== null && Number.isFinite(pt)) {
+      punkTuneEl.value = String(M.clamp(Math.round(pt), -12, 12));
+    }
+    const pd = Number(p.get('pd'));
+    if (p.get('pd') !== null && Number.isFinite(pd)) {
+      punkDriftEl.value = String(M.clamp(Math.round(pd), 0, 100));
+    }
+    readPunkControls();
+  }
+
+  function copyLink() {
+    writeHash();
+    const link = location.href;
+
+    const done = function (ok) {
+      shareBtn.textContent = ok ? 'link copied' : 'copy failed';
+      shareBtn.classList.toggle('copied', ok);
+      clearTimeout(shareTimer);
+      shareTimer = setTimeout(function () {
+        shareBtn.textContent = 'share';
+        shareBtn.classList.remove('copied');
+      }, 1600);
+    };
+
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(link).then(function () { done(true); }, function () { legacyCopy(link, done); });
+    } else {
+      legacyCopy(link, done);
+    }
+  }
+
+  function legacyCopy(text, done) {
+    let ok = false;
+    try {
+      const t = document.createElement('textarea');
+      t.value = text;
+      t.setAttribute('readonly', '');
+      t.style.position = 'fixed';
+      t.style.top = '-1000px';
+      document.body.appendChild(t);
+      t.select();
+      ok = document.execCommand('copy');
+      document.body.removeChild(t);
+    } catch (e) {
+      ok = false;
+    }
+    done(ok);
+  }
+
+  shareBtn.addEventListener('click', copyLink);
+
+  modeEl.addEventListener('change', function () {
+    syncMode();
+    writeHash();
+  });
 
   playBtn.addEventListener('click', () => {
     if (playing) stopPlay();
@@ -707,10 +964,12 @@
     tempoTimer = setTimeout(() => {
       if (playing) restartTempo();
     }, 140);
+    writeHash();
   });
 
   scaleEl.addEventListener('change', () => {
     if (evalFn) refresh();
+    writeHash();
   });
 
   document.addEventListener('keydown', (e) => {
@@ -724,6 +983,7 @@
 
   window.addEventListener('resize', () => {
     sizeCanvas();
+    sizeScope();
     draw(playing ? currentX() : null);
   });
 
@@ -827,7 +1087,9 @@
   /* ---------------- go ---------------- */
 
   sizeCanvas();
+  readHash();
   syncMode();
   applyFormula();
   draw(null);
+  writeHash();
 })();
