@@ -22,6 +22,10 @@ Shown only in punk mode:
 - **tune** — shifts the whole tone up or down in semitones without touching the formula.
 - **drift** — how far the pulse width wanders every couple of beats. `0` is a rock-steady tone; high values squelch and warble.
 
+## Dark mode
+
+The **dark** button in the top right flips the whole page, canvas included, and the choice is remembered. Until you press it, the page follows your system setting and keeps following it if the system changes. Without JavaScript the page stays on the light theme.
+
 ## Sharing
 
 The formula, mode, bpm, scale and punk knobs are mirrored into the URL hash, so any setup can be linked. **share** copies the current link; pasting it reopens the exact same sound.

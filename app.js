@@ -34,6 +34,7 @@
   const scope = document.getElementById('scope');
   const sctx = scope.getContext('2d');
   const scopeNote = document.getElementById('scopeNote');
+  const themeBtn = document.getElementById('theme');
 
   /* ---------------- state ---------------- */
 
@@ -63,6 +64,64 @@
   let workletTried = false;
   let startingPlay = false;
   let shareTimer = 0;
+
+  /* ---------------- theme ---------------- */
+
+  // Canvas cannot read CSS variables on its own, so the palette is pulled out
+  // of the document whenever the theme flips.
+  let palette = {};
+
+  function readPalette() {
+    const cs = getComputedStyle(document.documentElement);
+    const pick = function (name, fallback) {
+      const v = (cs.getPropertyValue(name) || '').trim();
+      return v || fallback;
+    };
+    palette = {
+      ink: pick('--ink', '#111111'),
+      muted: pick('--muted', '#76766f'),
+      grid: pick('--grid', '#eeeee9'),
+      gridStrong: pick('--grid-strong', '#d7d7d1'),
+      faint: pick('--faint', '#d2d2cb'),
+      paper: pick('--paper', '#ffffff')
+    };
+  }
+
+  function isDark() {
+    return document.documentElement.getAttribute('data-theme') === 'dark';
+  }
+
+  function syncThemeButton() {
+    const dark = isDark();
+    themeBtn.textContent = dark ? 'light' : 'dark';
+    themeBtn.setAttribute('aria-label', 'switch to ' + (dark ? 'light' : 'dark') + ' mode');
+    themeBtn.setAttribute('aria-pressed', dark ? 'true' : 'false');
+  }
+
+  function setTheme(theme, remember) {
+    document.documentElement.setAttribute('data-theme', theme);
+    if (remember) {
+      try { localStorage.setItem('soundrave-theme', theme); } catch (e) { /* private mode */ }
+    }
+    syncThemeButton();
+    readPalette();
+    draw(playing ? currentX() : null);
+  }
+
+  themeBtn.addEventListener('click', function () {
+    setTheme(isDark() ? 'light' : 'dark', true);
+  });
+
+  // With no saved choice, keep following the system as it changes.
+  const darkQuery = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+  if (darkQuery && darkQuery.addEventListener) {
+    darkQuery.addEventListener('change', function (e) {
+      let saved = null;
+      try { saved = localStorage.getItem('soundrave-theme'); } catch (err) { /* private mode */ }
+      if (saved) return;
+      setTheme(e.matches ? 'dark' : 'light', false);
+    });
+  }
 
   /* ---------------- canvas ---------------- */
 
@@ -143,7 +202,7 @@
 
     // grid
     ctx.lineWidth = 1;
-    ctx.strokeStyle = '#eeeee9';
+    ctx.strokeStyle = palette.grid;
     for (let b = 1; b < XMAX; b++) {
       const x = Math.round(px(b)) + 0.5;
       ctx.beginPath();
@@ -153,7 +212,7 @@
     }
     for (let v = YMIN; v <= YMAX; v += 3) {
       const y = Math.round(py(v)) + 0.5;
-      ctx.strokeStyle = v === 0 ? '#d7d7d1' : '#eeeee9';
+      ctx.strokeStyle = v === 0 ? palette.gridStrong : palette.grid;
       ctx.beginPath();
       ctx.moveTo(padL, y);
       ctx.lineTo(right, y);
@@ -161,7 +220,7 @@
     }
 
     // axes
-    ctx.strokeStyle = '#111111';
+    ctx.strokeStyle = palette.ink;
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(padL + 0.5, padT - 2);
@@ -173,7 +232,7 @@
     ctx.stroke();
 
     // labels
-    ctx.fillStyle = '#9b9b94';
+    ctx.fillStyle = palette.muted;
     ctx.font = '10px ui-monospace, SFMono-Regular, Menlo, monospace';
     ctx.textAlign = 'right';
     ctx.textBaseline = 'middle';
@@ -201,17 +260,17 @@
     };
 
     if (played != null) {
-      ctx.strokeStyle = '#d2d2cb';
+      ctx.strokeStyle = palette.faint;
       path();
       ctx.save();
       ctx.beginPath();
       ctx.rect(padL - 2, 0, Math.max(0, played - padL + 2), H);
       ctx.clip();
-      ctx.strokeStyle = '#111111';
+      ctx.strokeStyle = palette.ink;
       path();
       ctx.restore();
     } else {
-      ctx.strokeStyle = '#111111';
+      ctx.strokeStyle = palette.ink;
       path();
     }
 
@@ -221,26 +280,29 @@
       const active = played != null && px(s.x) <= played + 0.5;
       ctx.beginPath();
       ctx.arc(px(s.x), py(s.semi), 2.2, 0, Math.PI * 2);
-      ctx.fillStyle = active ? '#111111' : '#dcdcd6';
+      ctx.fillStyle = active ? palette.ink : palette.faint;
       ctx.fill();
     }
 
     // playhead
     if (playX != null) {
       const x = px(playX);
-      ctx.strokeStyle = 'rgba(17,17,17,0.35)';
+      ctx.save();
+      ctx.globalAlpha = 0.35;
+      ctx.strokeStyle = palette.ink;
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.moveTo(x, padT);
       ctx.lineTo(x, bottom);
       ctx.stroke();
+      ctx.restore();
 
       ctx.beginPath();
       ctx.arc(x, py(valueAt(playX)), 5, 0, Math.PI * 2);
-      ctx.fillStyle = '#111111';
+      ctx.fillStyle = palette.ink;
       ctx.fill();
       ctx.lineWidth = 2;
-      ctx.strokeStyle = '#ffffff';
+      ctx.strokeStyle = palette.paper;
       ctx.stroke();
     }
 
@@ -317,7 +379,7 @@
       if (i === 0) sctx.moveTo(sx(x), y);
       else sctx.lineTo(sx(x), y);
     }
-    sctx.strokeStyle = '#d4d4ce';
+    sctx.strokeStyle = palette.faint;
     sctx.lineWidth = 1.4;
     sctx.lineJoin = 'round';
     sctx.stroke();
@@ -333,18 +395,21 @@
       else sctx.lineTo(x0, y);
       sctx.lineTo(x1, y);
     }
-    sctx.strokeStyle = '#111111';
+    sctx.strokeStyle = palette.ink;
     sctx.lineWidth = 1.8;
     sctx.stroke();
 
     if (playX != null) {
       const x = sx(playX);
-      sctx.strokeStyle = 'rgba(17,17,17,0.28)';
+      sctx.save();
+      sctx.globalAlpha = 0.28;
+      sctx.strokeStyle = palette.ink;
       sctx.lineWidth = 1;
       sctx.beginPath();
       sctx.moveTo(x, 2);
       sctx.lineTo(x, SH - 2);
       sctx.stroke();
+      sctx.restore();
     }
 
     scopeNote.textContent = isPunk ? 'divided pulses' : 'snapped to ' + scaleEl.value;
@@ -441,7 +506,7 @@
   function prepareWorklet() {
     if (workletTried || !ac || !ac.audioWorklet) return Promise.resolve(workletReady);
     workletTried = true;
-    return ac.audioWorklet.addModule('punk-worklet.js?v=6')
+    return ac.audioWorklet.addModule('punk-worklet.js?v=7')
       .then(function () { workletReady = true; return true; })
       .catch(function () { workletReady = false; return false; });
   }
@@ -1086,6 +1151,8 @@
 
   /* ---------------- go ---------------- */
 
+  readPalette();
+  syncThemeButton();
   sizeCanvas();
   readHash();
   syncMode();

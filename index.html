@@ -3,15 +3,26 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script>
+    (function () {
+      var saved = null;
+      try { saved = localStorage.getItem('soundrave-theme'); } catch (e) {}
+      var dark = saved ? saved === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
+      document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+    })();
+  </script>
   <title>soundrave</title>
   <meta name="description" content="Type a math formula, press play, and hear the wave become a beat.">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23111'/%3E%3Cpath d='M4 17c3-9 5-9 8 0s5 9 8 0 5-9 8 0' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="style.css?v=6">
+  <link rel="stylesheet" href="style.css?v=7">
 </head>
 <body>
 <main class="wrap">
   <header>
-    <h1>soundrave</h1>
+    <div class="head-top">
+      <h1>soundrave</h1>
+      <button class="btn ghost theme" id="theme" type="button" aria-pressed="false">dark</button>
+    </div>
     <p class="tag">type a formula. press play. it's a song.</p>
   </header>
 
@@ -112,7 +123,7 @@
 
   <footer>built with the web audio api &middot; no samples, just math</footer>
 </main>
-<script src="math.js?v=6"></script>
-<script src="app.js?v=6"></script>
+<script src="math.js?v=7"></script>
+<script src="app.js?v=7"></script>
 </body>
 </html>
