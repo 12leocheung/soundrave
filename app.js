@@ -443,13 +443,54 @@
     }
   }
 
-  function friendly(err) {
+  function editDistance(a, b) {
+    const row = [];
+    for (let j = 0; j <= b.length; j++) row[j] = j;
+    for (let i = 1; i <= a.length; i++) {
+      let diag = row[0];
+      row[0] = i;
+      for (let j = 1; j <= b.length; j++) {
+        const prev = row[j];
+        row[j] = Math.min(row[j] + 1, row[j - 1] + 1, diag + (a.charAt(i - 1) === b.charAt(j - 1) ? 0 : 1));
+        diag = prev;
+      }
+    }
+    return row[b.length];
+  }
+
+  // Find the word the formula got wrong and the closest name that exists, so a
+  // typo answers itself instead of pointing at a cheat sheet.
+  function suggestName(src) {
+    const names = M.NAMES || [];
+    const words = String(src || '').match(/[A-Za-z_][A-Za-z_0-9]*/g) || [];
+    for (let i = 0; i < words.length; i++) {
+      const word = words[i];
+      if (word === 'x' || names.indexOf(word) >= 0) continue;
+      let best = null;
+      let bestD = 3;
+      for (let j = 0; j < names.length; j++) {
+        const d = editDistance(word.toLowerCase(), names[j].toLowerCase());
+        if (d < bestD) {
+          bestD = d;
+          best = names[j];
+        }
+      }
+      if (best) return { word: word, guess: best };
+    }
+    return null;
+  }
+
+  function friendly(err, src) {
     const msg = String((err && err.message) || '');
     if (msg === 'empty') return 'write a formula first — try sin(x * 2) * 6';
     if (msg === 'not allowed') return 'that is not math — stick to numbers, x, and the functions in the cheat sheet';
     if (msg === 'too long') return 'that formula is a bit too long';
-    if (msg === 'not a number') return 'that formula has to give a number — make sure it uses x';
-    if (msg === 'unknown') return 'unknown name — check the cheat sheet for what you can use';
+    if (msg === 'not a number') return 'that formula has to give a number — try adding something with x, like sin(x) * 6';
+    if (msg === 'unknown') {
+      const tip = suggestName(src);
+      if (tip) return 'nothing is called ' + tip.word + ' here — did you mean ' + tip.guess + '?';
+      return 'unknown name — check the cheat sheet, or tap a card below to start from something that works';
+    }
     return 'hmm, that did not parse — check your parentheses and operators';
   }
 
@@ -479,7 +520,7 @@
     } catch (err) {
       evalFn = null;
       if (playing) stopPlay();
-      setError(friendly(err));
+      setError(friendly(err, formulaEl.value));
       refresh();
     }
   }
@@ -679,7 +720,7 @@
   function prepareWorklet() {
     if (workletTried || !ac || !ac.audioWorklet) return Promise.resolve(workletReady);
     workletTried = true;
-    return ac.audioWorklet.addModule('punk-worklet.js?v=8')
+    return ac.audioWorklet.addModule('punk-worklet.js?v=9')
       .then(function () { workletReady = true; return true; })
       .catch(function () { workletReady = false; return false; });
   }
@@ -1313,6 +1354,19 @@
   });
 
   const pillsRoot = document.getElementById('pills');
+
+  // Someone with nothing in mind still gets a sound in one tap.
+  const surprisePill = document.createElement('button');
+  surprisePill.type = 'button';
+  surprisePill.className = 'pill surprise';
+  surprisePill.textContent = 'surprise me';
+  surprisePill.title = 'pick a random formula';
+  surprisePill.addEventListener('click', function () {
+    const pick = EXAMPLES[Math.floor(Math.random() * EXAMPLES.length)];
+    tryFormula(pick[1]);
+  });
+  pillsRoot.appendChild(surprisePill);
+
   EXAMPLES.forEach((ex) => {
     const b = document.createElement('button');
     b.type = 'button';

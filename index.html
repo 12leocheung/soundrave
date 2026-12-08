@@ -14,7 +14,7 @@
   <title>soundrave</title>
   <meta name="description" content="Type a math formula, press play, and hear the wave become a beat.">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23111'/%3E%3Cpath d='M4 17c3-9 5-9 8 0s5 9 8 0 5-9 8 0' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="style.css?v=8">
+  <link rel="stylesheet" href="style.css?v=9">
 </head>
 <body>
 <main class="wrap">
@@ -95,6 +95,15 @@
         </div>
       </div>
     </div>
+    <p class="tip">the line is the tune &mdash; higher means higher notes. edit it and the song follows as you type.</p>
+  </section>
+
+  <section class="start">
+    <div class="sheet-head">
+      <h2>start here</h2>
+      <p>tap one &mdash; it plays right away</p>
+    </div>
+    <div class="pills" id="pills"></div>
   </section>
 
   <section class="card graph">
@@ -121,17 +130,9 @@
     <p class="more">the toolbox also has sinh, cosh, asin, acos, atan, atan2, ceil, cbrt, log2, log10, smoothstep(a, b, x) and mix(a, b, t).</p>
   </section>
 
-  <section class="examples">
-    <div class="sheet-head">
-      <h2>try one</h2>
-      <p>or steal a formula</p>
-    </div>
-    <div class="pills" id="pills"></div>
-  </section>
-
   <footer>built with the web audio api &middot; no samples, just math</footer>
 </main>
-<script src="math.js?v=8"></script>
-<script src="app.js?v=8"></script>
+<script src="math.js?v=9"></script>
+<script src="app.js?v=9"></script>
 </body>
 </html>

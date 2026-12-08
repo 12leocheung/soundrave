@@ -132,6 +132,7 @@
     STEPS_PER_BEAT: STEPS_PER_BEAT,
     SCALES: SCALES,
     NOTE_NAMES: NOTE_NAMES,
+    NAMES: Object.keys(HELPERS),
     compile: compile,
     quantize: quantize,
     noteFor: noteFor,

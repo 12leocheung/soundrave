@@ -137,6 +137,14 @@ header h1 {
 
 /* ---------- controls ---------- */
 
+.tip {
+  margin: 13px 2px 0;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
 .controls {
   display: flex;
   flex-direction: column;
@@ -477,7 +485,7 @@ h3 {
 
 /* ---------- examples ---------- */
 
-.examples { margin-top: 44px; }
+.start { margin-top: 20px; }
 
 .pills {
   display: flex;
@@ -500,6 +508,13 @@ h3 {
 
 .pill:hover { background: var(--ink); color: var(--paper); }
 .pill:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+
+.pill.surprise {
+  border-style: dashed;
+  font-family: var(--mono);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+}
 
 footer {
   margin-top: 56px;

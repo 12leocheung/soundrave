@@ -13,6 +13,7 @@ Type a math formula, press play, and hear it become a beat. The y-axis is pitch;
 - Audio is synthesized live with the Web Audio API (no samples): a plucked voice (or square-wave punk voice) per step plus optional kick, snare and hats.
 - The graph is drawn on a canvas; the black portion is what has played, the grey part is what is coming.
 - The **what actually plays** strip under the graph compares the smooth formula with the pitch each 16th really produces — snapped notes in melodic mode, divided pulses in punk mode.
+- The **start here** row under the controls holds ready-made formulas: tapping one loads it and starts playing, so you never have to type anything to hear something. **surprise me** picks one at random.
 
 ## Atari punk knobs
 
