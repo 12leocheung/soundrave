@@ -14,7 +14,7 @@
   <title>soundrave</title>
   <meta name="description" content="Type a math formula, press play, and hear the wave become a beat.">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23111'/%3E%3Cpath d='M4 17c3-9 5-9 8 0s5 9 8 0 5-9 8 0' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="style.css?v=10">
+  <link rel="stylesheet" href="style.css?v=11">
 </head>
 <body>
 <main class="wrap">
@@ -47,12 +47,11 @@
           </select>
         </div>
 
-        <div class="ctrl">
+        <div class="ctrl volgroup">
           <label for="vol">vol <output id="volOut">85</output></label>
           <input id="vol" type="range" min="0" max="100" step="1" value="85">
+          <button class="btn ghost" id="mute" type="button" aria-pressed="false">mute</button>
         </div>
-
-        <button class="btn ghost" id="mute" type="button" aria-pressed="false">mute</button>
       </div>
 
       <button class="more" id="more" type="button" aria-expanded="false" aria-controls="advanced">more options</button>
