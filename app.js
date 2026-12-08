@@ -35,6 +35,8 @@
   const muteBtn = document.getElementById('mute');
   const moreBtn = document.getElementById('more');
   const barsEl = document.getElementById('bars');
+  const savePresetBtn = document.getElementById('savePreset');
+  const presetsEl = document.getElementById('presets');
   const advEl = document.getElementById('advanced');
   const punkRow = document.getElementById('punkRow');
   const punkWidthEl = document.getElementById('punkWidth');
@@ -735,7 +737,7 @@
   function prepareWorklet() {
     if (workletTried || !ac || !ac.audioWorklet) return Promise.resolve(workletReady);
     workletTried = true;
-    return ac.audioWorklet.addModule('punk-worklet.js?v=14')
+    return ac.audioWorklet.addModule('punk-worklet.js?v=15')
       .then(function () { workletReady = true; return true; })
       .catch(function () { workletReady = false; return false; });
   }
@@ -1318,6 +1320,142 @@
     sizeScope();
     draw(playing ? currentX() : null);
   });
+
+  /* ---------------- saved presets ---------------- */
+
+  const PRESET_KEY = 'soundrave-presets';
+  const PRESET_MAX = 12;
+  let presets = [];
+  let presetTimer = 0;
+
+  function presetLabel(f) {
+    const s = String(f || '').replace(/\s+/g, ' ').trim();
+    return s.length > 18 ? s.slice(0, 17) + '\u2026' : s;
+  }
+
+  function currentPreset() {
+    return {
+      f: formulaEl.value,
+      mode: modeEl.value,
+      bpm: Number(bpmEl.value),
+      bars: bars,
+      scale: scaleEl.value,
+      tone: toneEl.value,
+      drums: !!drumsEl.checked,
+      pw: punk.widthMs,
+      pt: punk.tune,
+      pd: Math.round(punk.drift * 100)
+    };
+  }
+
+  function readPresets() {
+    let raw = null;
+    try {
+      raw = JSON.parse(localStorage.getItem(PRESET_KEY) || '[]');
+    } catch (e) { /* private mode, or something else wrote junk */ }
+    presets = Array.isArray(raw)
+      ? raw.filter(function (p) {
+          return p && typeof p.f === 'string' && p.f.length <= 500 && typeof p.mode === 'string';
+        }).slice(0, PRESET_MAX)
+      : [];
+  }
+
+  function writePresets() {
+    try {
+      localStorage.setItem(PRESET_KEY, JSON.stringify(presets));
+    } catch (e) { /* storage full or private mode */ }
+  }
+
+  function flashSave(text) {
+    clearTimeout(presetTimer);
+    savePresetBtn.textContent = text;
+    presetTimer = setTimeout(function () { savePresetBtn.textContent = 'save this setup'; }, 1600);
+  }
+
+  function renderPresets() {
+    presetsEl.textContent = '';
+    presetsEl.hidden = presets.length === 0;
+
+    presets.forEach(function (p) {
+      const chip = document.createElement('span');
+      chip.className = 'preset';
+
+      const load = document.createElement('button');
+      load.type = 'button';
+      load.className = 'preset-load';
+      load.textContent = presetLabel(p.f);
+      load.title = p.f;
+      load.addEventListener('click', function () { applyPreset(p); });
+
+      const del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'preset-del';
+      del.textContent = '\u00D7';
+      del.setAttribute('aria-label', 'delete preset ' + presetLabel(p.f));
+      del.addEventListener('click', function () {
+        const at = presets.indexOf(p);
+        if (at >= 0) presets.splice(at, 1);
+        writePresets();
+        renderPresets();
+      });
+
+      chip.appendChild(load);
+      chip.appendChild(del);
+      presetsEl.appendChild(chip);
+    });
+  }
+
+  function applyPreset(p) {
+    formulaEl.value = p.f;
+    modeEl.value = p.mode === 'punk' ? 'punk' : 'melodic';
+
+    const bpm = Math.round(Number(p.bpm));
+    if (bpm >= 60 && bpm <= 180) {
+      bpmEl.value = String(bpm);
+      bpmOut.textContent = String(bpm);
+    }
+
+    const b = Number(p.bars);
+    bars = [1, 2, 4, 8].indexOf(b) >= 0 ? b : 4;
+    barsEl.value = String(bars);
+
+    if (M.SCALES[p.scale]) scaleEl.value = p.scale;
+    if (TONES[p.tone]) toneEl.value = p.tone;
+    drumsEl.checked = p.drums !== false;
+
+    const pw = Number(p.pw);
+    const pt = Number(p.pt);
+    const pd = Number(p.pd);
+    punkWidthEl.value = String(M.clamp(Number.isFinite(pw) ? pw : 1.6, 0.4, 4).toFixed(1));
+    punkTuneEl.value = String(M.clamp(Math.round(Number.isFinite(pt) ? pt : 0), -12, 12));
+    punkDriftEl.value = String(M.clamp(Math.round(Number.isFinite(pd) ? pd : 50), 0, 100));
+    readPunkControls();
+
+    syncMode();
+    applyFormula();
+    if (evalFn && !playing) startPlay();
+  }
+
+  savePresetBtn.addEventListener('click', function () {
+    if (!evalFn) {
+      flashSave('fix the formula first');
+      return;
+    }
+    const cfg = currentPreset();
+    const key = JSON.stringify(cfg);
+    if (presets.some(function (p) { return JSON.stringify(p) === key; })) {
+      flashSave('already saved');
+      return;
+    }
+    presets.unshift(cfg);
+    if (presets.length > PRESET_MAX) presets.length = PRESET_MAX;
+    writePresets();
+    renderPresets();
+    flashSave('saved');
+  });
+
+  readPresets();
+  renderPresets();
 
   /* ---------------- cheat sheet ---------------- */
 

@@ -14,7 +14,7 @@
   <title>soundrave</title>
   <meta name="description" content="Type a math formula, press play, and hear the wave become a beat.">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23111'/%3E%3Cpath d='M4 17c3-9 5-9 8 0s5 9 8 0 5-9 8 0' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="style.css?v=14">
+  <link rel="stylesheet" href="style.css?v=15">
 </head>
 <body>
 <main class="wrap">
@@ -109,6 +109,12 @@
         </div>
       </div>
     </div>
+
+    <div class="presetrow">
+      <button class="more" id="savePreset" type="button">save this setup</button>
+      <div class="pills" id="presets" hidden></div>
+    </div>
+
     <p class="tip">the line is the tune &mdash; higher means higher notes. edit it and the song follows as you type.</p>
   </section>
 
@@ -146,7 +152,7 @@
 
   <footer>built with the web audio api &middot; no samples, just math</footer>
 </main>
-<script src="math.js?v=14"></script>
-<script src="app.js?v=14"></script>
+<script src="math.js?v=15"></script>
+<script src="app.js?v=15"></script>
 </body>
 </html>

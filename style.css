@@ -550,6 +550,64 @@ h3 {
   letter-spacing: 0.04em;
 }
 
+/* ---------- saved presets ---------- */
+
+.presetrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  margin-top: 14px;
+}
+
+.presetrow .pills { margin-top: 0; }
+
+#savePreset::after { content: none; }
+
+.preset {
+  display: inline-flex;
+  align-items: stretch;
+  max-width: 100%;
+  border: 1.5px solid var(--ink);
+  border-radius: 999px;
+  background: var(--paper);
+  overflow: hidden;
+}
+
+.preset-load,
+.preset-del {
+  appearance: none;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.preset-load {
+  max-width: 190px;
+  padding: 6px 4px 6px 13px;
+  font-family: var(--mono);
+  text-align: left;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.preset-del {
+  padding: 6px 11px 6px 4px;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1;
+}
+
+.preset-load:hover,
+.preset-del:hover { background: var(--soft); }
+.preset-del:hover { color: var(--ink); }
+.preset-load:focus-visible,
+.preset-del:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
 footer {
   margin-top: 56px;
   font-family: var(--mono);
