@@ -433,6 +433,8 @@ select:disabled { opacity: 0.35; cursor: not-allowed; }
   text-align: right;
 }
 
+.axis-note span + span::before { content: " \00B7  "; }
+
 /* ---------- cheat sheet ---------- */
 
 .sheet { margin-top: 52px; }
@@ -571,4 +573,14 @@ footer {
     align-items: flex-start;
     gap: 3px;
   }
+
+  /* Two whole phrases per line, instead of leaving "octave" on its own. */
+  .axis-note {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 1px;
+  }
+
+  .axis-note span + span::before { content: none; }
 }
