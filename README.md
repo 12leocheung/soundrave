@@ -26,6 +26,14 @@ Shown only in punk mode:
 
 The **dark** button in the top right flips the whole page, canvas included, and the choice is remembered. Until you press it, the page follows your system setting and keeps following it if the system changes. Without JavaScript the page stays on the light theme.
 
+## Volume and mute
+
+The **vol** slider sets the master level and **mute** silences everything without losing the setting. Both are remembered in the browser only, so a shared link never changes someone else's volume.
+
+## Recording
+
+**record** starts a take, starting playback if it is paused. It captures the same post-compressor mix you hear, so the file sounds like the page. Press it again to stop: the take downloads as `soundrave-<formula>.webm`, which is handy for sharing a loop or a knob tweak as audio. The button only shows up in browsers that support `MediaRecorder`.
+
 ## Sharing
 
 The formula, mode, bpm, scale and punk knobs are mirrored into the URL hash, so any setup can be linked. **share** copies the current link; pasting it reopens the exact same sound.

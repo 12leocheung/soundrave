@@ -24,6 +24,10 @@
   const ctx = cvs.getContext('2d');
   const fldEl = document.querySelector('.fld');
   const shareBtn = document.getElementById('share');
+  const recBtn = document.getElementById('rec');
+  const volEl = document.getElementById('vol');
+  const volOut = document.getElementById('volOut');
+  const muteBtn = document.getElementById('mute');
   const punkRow = document.getElementById('punkRow');
   const punkWidthEl = document.getElementById('punkWidth');
   const punkWidthOut = document.getElementById('punkWidthOut');
@@ -48,6 +52,7 @@
 
   let ac = null;
   let master = null;
+  let bus = null;
   let noiseBuf = null;
   let playing = false;
   let originBeat = 0;
@@ -64,6 +69,15 @@
   let workletTried = false;
   let startingPlay = false;
   let shareTimer = 0;
+  let recTimer = 0;
+
+  // Output level and recording. The volume is remembered per browser, since a
+  // shared link should not force someone else's speakers to a volume.
+  let volume = 0.85;
+  let muted = false;
+  let recDest = null;
+  let recorder = null;
+  let recChunks = [];
 
   /* ---------------- theme ---------------- */
 
@@ -484,7 +498,7 @@
     const AC = window.AudioContext || window.webkitAudioContext;
     ac = new AC();
     master = ac.createGain();
-    master.gain.value = 0.85;
+    master.gain.value = levelNow();
 
     const comp = ac.createDynamicsCompressor();
     comp.threshold.value = -16;
@@ -495,18 +509,177 @@
 
     master.connect(comp);
     comp.connect(ac.destination);
+    bus = comp;
 
     noiseBuf = ac.createBuffer(1, Math.floor(ac.sampleRate * 0.25), ac.sampleRate);
     const data = noiseBuf.getChannelData(0);
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
   }
 
+  /* ---------------- volume & mute ---------------- */
+
+  function levelNow() {
+    const g = muted ? 0 : volume;
+    return g <= 0 ? 0.0001 : g;
+  }
+
+  function pushLevel(soft) {
+    if (!ac || !master) return;
+    const now = ac.currentTime;
+    master.gain.cancelScheduledValues(now);
+    master.gain.setTargetAtTime(levelNow(), now, soft ? 0.02 : 0.001);
+  }
+
+  function readVolume() {
+    volume = M.clamp(Number(volEl.value) / 100, 0, 1);
+    volOut.textContent = String(Math.round(volume * 100));
+  }
+
+  function syncMute() {
+    muteBtn.textContent = muted ? 'unmute' : 'mute';
+    muteBtn.setAttribute('aria-pressed', muted ? 'true' : 'false');
+    muteBtn.setAttribute('aria-label', muted ? 'unmute audio' : 'mute audio');
+    muteBtn.classList.toggle('on', muted);
+  }
+
+  function saveAudioPrefs() {
+    try {
+      localStorage.setItem('soundrave-vol', volEl.value);
+      localStorage.setItem('soundrave-mute', muted ? '1' : '0');
+    } catch (e) { /* private mode */ }
+  }
+
+  function loadAudioPrefs() {
+    let v = null;
+    let m = null;
+    try {
+      v = localStorage.getItem('soundrave-vol');
+      m = localStorage.getItem('soundrave-mute');
+    } catch (e) { /* private mode */ }
+    const n = Number(v);
+    if (v !== null && Number.isFinite(n)) volEl.value = String(M.clamp(Math.round(n), 0, 100));
+    muted = m === '1';
+    readVolume();
+    syncMute();
+  }
+
+  volEl.addEventListener('input', function () {
+    readVolume();
+    if (muted && volume > 0) { muted = false; syncMute(); }
+    pushLevel(true);
+    saveAudioPrefs();
+  });
+
+  muteBtn.addEventListener('click', function () {
+    muted = !muted;
+    syncMute();
+    pushLevel(true);
+    saveAudioPrefs();
+  });
+
+  /* ---------------- recording ---------------- */
+
+  function recorderType() {
+    if (!window.MediaRecorder || !MediaRecorder.isTypeSupported) return '';
+    const types = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus'];
+    for (let i = 0; i < types.length; i++) {
+      if (MediaRecorder.isTypeSupported(types[i])) return types[i];
+    }
+    return '';
+  }
+
+  function flashRec(text) {
+    clearTimeout(recTimer);
+    recBtn.textContent = text;
+    recBtn.classList.remove('rec');
+    recTimer = setTimeout(function () { recBtn.textContent = 'record'; }, 1700);
+  }
+
+  function slugFor(text) {
+    const s = String(text || '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 40);
+    return s || 'wave';
+  }
+
+  function startRecorder() {
+    if (!ac || !bus || !window.MediaRecorder) return false;
+    if (!recDest) {
+      recDest = ac.createMediaStreamDestination();
+      bus.connect(recDest);
+    }
+
+    const type = recorderType();
+    let rec;
+    try {
+      rec = new MediaRecorder(recDest.stream, type ? { mimeType: type } : undefined);
+    } catch (e) {
+      return false;
+    }
+
+    recChunks = [];
+    rec.ondataavailable = function (e) {
+      if (e.data && e.data.size) recChunks.push(e.data);
+    };
+    rec.onstop = finishRecording;
+    rec.start(250);
+
+    recorder = rec;
+    clearTimeout(recTimer);
+    recBtn.textContent = 'stop rec';
+    recBtn.classList.add('rec');
+    return true;
+  }
+
+  // The recorder listens to the same post-compressor signal you hear, so the
+  // file comes out at the volume and mix of the moment.
+  function finishRecording() {
+    const type = (recorder && recorder.mimeType) || 'audio/webm';
+    const blob = new Blob(recChunks, { type: type });
+    recChunks = [];
+    recorder = null;
+
+    if (!blob.size) {
+      flashRec('nothing recorded');
+      return;
+    }
+
+    const ext = /ogg/.test(type) ? 'ogg' : 'webm';
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'soundrave-' + slugFor(formulaEl.value) + '.' + ext;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+    flashRec('saved');
+  }
+
+  async function toggleRecord() {
+    if (recorder && recorder.state === 'recording') {
+      recorder.stop();
+      return;
+    }
+    if (!playing) {
+      await startPlay();
+      if (!playing) return;
+    }
+    if (!startRecorder()) flashRec('cannot record');
+  }
+
+  recBtn.addEventListener('click', toggleRecord);
+
+  if (window.MediaRecorder) recBtn.hidden = false;
+
   /* Atari punk voice: the real two-555 stepped tone generator lives in
      punk-worklet.js. If the worklet cannot load, a plain square stands in. */
   function prepareWorklet() {
     if (workletTried || !ac || !ac.audioWorklet) return Promise.resolve(workletReady);
     workletTried = true;
-    return ac.audioWorklet.addModule('punk-worklet.js?v=7')
+    return ac.audioWorklet.addModule('punk-worklet.js?v=8')
       .then(function () { workletReady = true; return true; })
       .catch(function () { workletReady = false; return false; });
   }
@@ -724,7 +897,7 @@
 
       const now = ac.currentTime;
       master.gain.cancelScheduledValues(now);
-      master.gain.setValueAtTime(0.85, now);
+      master.gain.setValueAtTime(levelNow(), now);
 
       playing = true;
       originBeat = 0;
@@ -754,6 +927,7 @@
 
   function stopPlay() {
     playing = false;
+    if (recorder && recorder.state === 'recording') recorder.stop();
     killPunkVoice();
     clearInterval(schedTimer);
     schedTimer = null;
@@ -1153,6 +1327,7 @@
 
   readPalette();
   syncThemeButton();
+  loadAudioPrefs();
   sizeCanvas();
   readHash();
   syncMode();

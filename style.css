@@ -183,7 +183,12 @@ header h1 {
 }
 
 .btn.ghost:hover { background: var(--soft); }
-.btn.ghost.copied { background: var(--ink); color: var(--paper); }
+.btn.ghost.copied,
+.btn.ghost.on,
+.btn.ghost.rec { background: var(--ink); color: var(--paper); }
+.btn.ghost.on:hover,
+.btn.ghost.rec:hover { background: var(--ink-strong); }
+.btn[hidden] { display: none; }
 
 .btn.theme {
   margin-top: 6px;
