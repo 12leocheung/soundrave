@@ -738,7 +738,7 @@
   function prepareWorklet() {
     if (workletTried || !ac || !ac.audioWorklet) return Promise.resolve(workletReady);
     workletTried = true;
-    return ac.audioWorklet.addModule('punk-worklet.js?v=16')
+    return ac.audioWorklet.addModule('punk-worklet.js?v=17')
       .then(function () { workletReady = true; return true; })
       .catch(function () { workletReady = false; return false; });
   }
@@ -1329,6 +1329,9 @@
   let presets = [];
   let presetTimer = 0;
   let editing = false;
+  let drag = null;
+  let draggedAt = 0;
+  let renameStop = null;
 
   function presetLabel(f) {
     const s = String(f || '').replace(/\s+/g, ' ').trim();
@@ -1385,15 +1388,59 @@
     presetTimer = setTimeout(function () { savePresetBtn.textContent = 'save this setup'; }, 1600);
   }
 
-  function moveButton(p, dir, disabled) {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'preset-move';
-    b.textContent = dir < 0 ? '\u2039' : '\u203A';
-    b.disabled = disabled;
-    b.setAttribute('aria-label', dir < 0 ? 'move earlier' : 'move later');
-    b.addEventListener('click', function () { movePreset(p, dir); });
-    return b;
+  // Chips carry their preset, so the array can be rebuilt from whatever
+  // order a drag left behind without re-rendering mid-gesture.
+  function syncFromDom() {
+    const items = [];
+    Array.prototype.forEach.call(presetsEl.querySelectorAll('.preset'), function (chip) {
+      if (chip.__preset) items.push(chip.__preset);
+    });
+    if (items.length === presets.length) presets = items;
+  }
+
+  function startDrag(chip, p, ev) {
+    if (ev.button !== 0) return;
+    if (ev.target.closest('.preset-del')) return;
+    const fromGrip = !!ev.target.closest('.preset-grip');
+    // Touch drags start on the grip only, so a swipe over a chip still scrolls.
+    if (ev.pointerType === 'touch' && !fromGrip) return;
+    syncFromDom();
+    drag = { chip: chip, id: ev.pointerId, x: ev.clientX, y: ev.clientY, active: false };
+    if (fromGrip && ev.cancelable) ev.preventDefault();
+  }
+
+  function placeDragged(chip, x, y) {
+    const others = Array.prototype.filter.call(presetsEl.children, function (c) { return c !== chip; });
+    let nearest = null;
+    let best = Infinity;
+    others.forEach(function (c) {
+      const r = c.getBoundingClientRect();
+      const dx = x - (r.left + r.width / 2);
+      const dy = y - (r.top + r.height / 2);
+      const d = dx * dx + dy * dy;
+      if (d < best) { best = d; nearest = { chip: c, dx: dx, dy: dy }; }
+    });
+    if (!nearest) return;
+    const after = Math.abs(nearest.dx) > Math.abs(nearest.dy) ? nearest.dx > 0 : nearest.dy > 0;
+    const target = nearest.chip;
+    if (after) {
+      if (chip.previousElementSibling !== target) target.after(chip);
+    } else if (chip.nextElementSibling !== target) {
+      target.before(chip);
+    }
+  }
+
+  function endDrag(ev) {
+    if (!drag || ev.pointerId !== drag.id) return;
+    const chip = drag.chip;
+    const moved = drag.active;
+    drag = null;
+    chip.classList.remove('dragging');
+    document.body.classList.remove('preset-dragging');
+    if (!moved) return;
+    draggedAt = Date.now();
+    syncFromDom();
+    writePresets();
   }
 
   function movePreset(p, dir) {
@@ -1404,11 +1451,14 @@
     writePresets();
     renderPresets();
     const chip = presetsEl.children[to];
-    const btn = chip && chip.querySelector('.preset-move:not(:disabled)');
-    if (btn) btn.focus();
+    const grip = chip && chip.querySelector('.preset-grip');
+    if (grip) grip.focus();
   }
 
   function beginRename(chip, p, nameBtn) {
+    // Never leave two name fields open at once.
+    if (renameStop) renameStop(true, false);
+
     const input = document.createElement('input');
     input.type = 'text';
     input.className = 'preset-input';
@@ -1425,6 +1475,7 @@
     function finish(keep, refocus) {
       if (settled) return;
       settled = true;
+      if (renameStop === finish) renameStop = null;
       if (keep) {
         const v = input.value.replace(/\s+/g, ' ').trim().slice(0, 28);
         if (v) p.name = v;
@@ -1444,6 +1495,7 @@
       else if (ev.key === 'Escape') { ev.preventDefault(); finish(false, true); }
     });
     input.addEventListener('blur', function () { finish(true, false); });
+    renameStop = finish;
   }
 
   function renderPresets() {
@@ -1452,13 +1504,29 @@
     presetsEl.hidden = presets.length === 0;
     editPresetsBtn.hidden = presets.length === 0;
     editPresetsBtn.textContent = editing ? 'done' : 'edit presets';
+    presetsEl.classList.toggle('editing', editing);
     editPresetsBtn.setAttribute('aria-pressed', editing ? 'true' : 'false');
 
-    presets.forEach(function (p, i) {
+    presets.forEach(function (p) {
       const chip = document.createElement('span');
       chip.className = 'preset';
 
-      if (editing) chip.appendChild(moveButton(p, -1, i === 0));
+      chip.__preset = p;
+
+      if (editing) {
+        const grip = document.createElement('button');
+        grip.type = 'button';
+        grip.className = 'preset-grip';
+        grip.textContent = '\u283F';
+        grip.title = 'drag to reorder';
+        grip.setAttribute('aria-label', 'drag to reorder ' + presetName(p) + '; arrow keys also move it');
+        grip.addEventListener('keydown', function (ev) {
+          if (ev.key === 'ArrowLeft' || ev.key === 'ArrowUp') { ev.preventDefault(); movePreset(p, -1); }
+          else if (ev.key === 'ArrowRight' || ev.key === 'ArrowDown') { ev.preventDefault(); movePreset(p, 1); }
+        });
+        chip.appendChild(grip);
+        chip.addEventListener('pointerdown', function (ev) { startDrag(chip, p, ev); });
+      }
 
       const load = document.createElement('button');
       load.type = 'button';
@@ -1466,12 +1534,11 @@
       load.textContent = presetName(p);
       load.title = editing ? 'rename ' + presetName(p) : p.f;
       load.addEventListener('click', function () {
+        if (Date.now() - draggedAt < 250) return;
         if (editing) beginRename(chip, p, load);
         else applyPreset(p);
       });
       chip.appendChild(load);
-
-      if (editing) chip.appendChild(moveButton(p, 1, i === presets.length - 1));
 
       const del = document.createElement('button');
       del.type = 'button';
@@ -1538,6 +1605,21 @@
     renderPresets();
     flashSave('saved');
   });
+
+  window.addEventListener('pointermove', function (ev) {
+    if (!drag || ev.pointerId !== drag.id) return;
+    if (!drag.active) {
+      if (Math.abs(ev.clientX - drag.x) + Math.abs(ev.clientY - drag.y) < 7) return;
+      drag.active = true;
+      drag.chip.classList.add('dragging');
+      document.body.classList.add('preset-dragging');
+    }
+    if (ev.cancelable) ev.preventDefault();
+    placeDragged(drag.chip, ev.clientX, ev.clientY);
+  }, { passive: false });
+
+  window.addEventListener('pointerup', endDrag);
+  window.addEventListener('pointercancel', endDrag);
 
   editPresetsBtn.addEventListener('click', function () {
     editing = !editing;

@@ -609,9 +609,11 @@ h3 {
 .preset-del:hover { color: var(--ink); }
 .preset-load:focus-visible,
 .preset-del:focus-visible,
-.preset-move:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.preset-grip:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 
-/* edit mode: reorder arrows and the rename field */
+.pills.editing { user-select: none; }
+
+/* edit mode: drag handle and the rename field */
 
 .preset-name {
   cursor: text;
@@ -619,20 +621,31 @@ h3 {
   text-underline-offset: 3px;
 }
 
-.preset-move {
+.preset-grip {
   appearance: none;
+  flex: 0 0 auto;
   border: 0;
   background: none;
-  color: var(--ink);
-  font: inherit;
-  font-size: 16px;
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 15px;
   line-height: 1;
-  padding: 6px 8px;
-  cursor: pointer;
+  padding: 0 4px 0 9px;
+  cursor: grab;
+  touch-action: none;
 }
 
-.preset-move:hover:not(:disabled) { background: var(--soft); color: var(--ink); }
-.preset-move:disabled { opacity: 0.22; cursor: default; }
+.preset-grip:hover { color: var(--ink); }
+.preset-grip:active { cursor: grabbing; }
+
+.preset.dragging {
+  position: relative;
+  z-index: 3;
+  opacity: 0.9;
+  box-shadow: 0 0 0 3px var(--soft);
+}
+
+body.preset-dragging { cursor: grabbing; user-select: none; }
 
 .preset-input {
   width: 150px;
