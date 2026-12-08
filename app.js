@@ -3,11 +3,16 @@
   'use strict';
 
   const M = window.SoundMath;
-  const XMAX = M.XMAX;
   const SPB = M.STEPS_PER_BEAT;
-  const TOTAL = XMAX * SPB;
+  const BEATS_PER_BAR = 4;
   const YMIN = -12;
   const YMAX = 12;
+
+  // How much time the loop covers before it wraps. The formula is drawn and
+  // played across these beats, so 8 bars means x runs 0 → 32 and then repeats.
+  let bars = 4;
+  function loopBeats() { return bars * BEATS_PER_BAR; }
+  function totalSteps() { return loopBeats() * SPB; }
 
   const formulaEl = document.getElementById('formula');
   const errorEl = document.getElementById('error');
@@ -29,6 +34,7 @@
   const volOut = document.getElementById('volOut');
   const muteBtn = document.getElementById('mute');
   const moreBtn = document.getElementById('more');
+  const barsEl = document.getElementById('bars');
   const advEl = document.getElementById('advanced');
   const punkRow = document.getElementById('punkRow');
   const punkWidthEl = document.getElementById('punkWidth');
@@ -159,7 +165,7 @@
   }
 
   function px(x) {
-    return padL + (x / XMAX) * (W - padL - padR);
+    return padL + (x / loopBeats()) * (W - padL - padR);
   }
 
   function py(v) {
@@ -216,10 +222,15 @@
 
     ctx.clearRect(0, 0, W, H);
 
-    // grid
+    // grid — thin out the beat lines once a long loop makes them crowded
+    const beats = loopBeats();
+    const beatW = (W - padL - padR) / beats;
+    let gridStep = 1;
+    if (beatW < 9) gridStep = 4;
+    else if (beatW < 15) gridStep = 2;
     ctx.lineWidth = 1;
     ctx.strokeStyle = palette.grid;
-    for (let b = 1; b < XMAX; b++) {
+    for (let b = gridStep; b < beats; b += gridStep) {
       const x = Math.round(px(b)) + 0.5;
       ctx.beginPath();
       ctx.moveTo(x, padT);
@@ -257,9 +268,10 @@
     });
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
-    [0, 4, 8, 12, 16].forEach((b) => {
+    const labelStep = beats / 4;
+    for (let b = 0; b <= beats; b += labelStep) {
       ctx.fillText(String(b), px(b), bottom + 7);
-    });
+    }
 
     // curve
     const path = () => {
@@ -383,14 +395,14 @@
     lo -= span * 0.14;
     hi += span * 0.14;
 
-    const sx = function (x) { return padLX + (x / XMAX) * w; };
+    const sx = function (x) { return padLX + (x / loopBeats()) * w; };
     const sy = function (v) { return padY + (1 - (v - lo) / (hi - lo)) * h; };
 
     // the formula, smooth
     const N = 240;
     sctx.beginPath();
     for (let i = 0; i <= N; i++) {
-      const x = (i / N) * XMAX;
+      const x = (i / N) * loopBeats();
       const y = sy(rawFor(x));
       if (i === 0) sctx.moveTo(sx(x), y);
       else sctx.lineTo(sx(x), y);
@@ -401,7 +413,7 @@
     sctx.stroke();
 
     // what gets played, held for a 16th each
-    const stepW = XMAX / TOTAL;
+    const stepW = 1 / SPB;
     sctx.beginPath();
     for (let i = 0; i < steps.length; i++) {
       const y = sy(playFor(i / SPB));
@@ -498,7 +510,8 @@
 
   function refresh() {
     steps = [];
-    for (let i = 0; i < TOTAL; i++) {
+    const total = totalSteps();
+    for (let i = 0; i < total; i++) {
       const x = i / SPB;
       steps.push({ x: x, semi: pitchFor(valueAt(x)) });
     }
@@ -506,7 +519,7 @@
     curve = [];
     const N = 720;
     for (let i = 0; i <= N; i++) {
-      const x = (i / N) * XMAX;
+      const x = (i / N) * loopBeats();
       curve.push({ x: x, v: valueAt(x) });
     }
 
@@ -722,7 +735,7 @@
   function prepareWorklet() {
     if (workletTried || !ac || !ac.audioWorklet) return Promise.resolve(workletReady);
     workletTried = true;
-    return ac.audioWorklet.addModule('punk-worklet.js?v=10')
+    return ac.audioWorklet.addModule('punk-worklet.js?v=14')
       .then(function () { workletReady = true; return true; })
       .catch(function () { workletReady = false; return false; });
   }
@@ -890,7 +903,8 @@
 
   function scheduleStep(step, when) {
     const dur = 60 / Number(bpmEl.value) / SPB;
-    const x = (((step / SPB) % XMAX) + XMAX) % XMAX;
+    const loop = loopBeats();
+    const x = (((step / SPB) % loop) + loop) % loop;
     const raw = valueAt(x);
 
     if (modeEl.value === 'punk') {
@@ -901,7 +915,8 @@
     playVoice(M.noteFor(M.quantize(raw, scaleEl.value)).freq, when, dur);
 
     if (drumsEl.checked) {
-      const s = ((step % TOTAL) + TOTAL) % TOTAL;
+      const total = totalSteps();
+      const s = ((step % total) + total) % total;
       if (s % 4 === 0) playKick(when, s % 16 === 0 ? 1 : 0.85);
       if (s % 4 === 2) playHat(when, s % 8 === 2 ? 1 : 0.7);
       if (s % 16 === 4 || s % 16 === 12) playSnare(when, 1);
@@ -923,7 +938,8 @@
     if (!playing || !ac) return null;
     if (ac.currentTime < originTime) return 0;
     const beat = originBeat + (ac.currentTime - originTime) * (Number(bpmEl.value) / 60);
-    return ((beat % XMAX) + XMAX) % XMAX;
+    const loop = loopBeats();
+    return ((beat % loop) + loop) % loop;
   }
 
   async function startPlay() {
@@ -995,7 +1011,8 @@
     if (!playing || !ac) return;
     const bpm = Number(bpmEl.value);
     const beat = originBeat + (ac.currentTime - originTime) * (bpm / 60);
-    const b = ((beat % XMAX) + XMAX) % XMAX;
+    const loop = loopBeats();
+    const b = ((beat % loop) + loop) % loop;
 
     clearInterval(schedTimer);
     originBeat = b;
@@ -1013,7 +1030,7 @@
       return;
     }
     const stepIdx = Math.floor((x + 1e-9) * SPB);
-    const sx = (stepIdx / SPB) % XMAX;
+    const sx = (stepIdx / SPB) % loopBeats();
     const raw = valueAt(sx);
 
     if (modeEl.value === 'punk') {
@@ -1134,6 +1151,7 @@
     p.set('f', formulaEl.value);
     p.set('mode', modeEl.value);
     p.set('bpm', bpmEl.value);
+    p.set('bars', String(bars));
     p.set('scale', scaleEl.value);
     if (modeEl.value === 'punk') {
       p.set('pw', punk.widthMs.toFixed(1));
@@ -1183,6 +1201,9 @@
     if (p.get('pd') !== null && Number.isFinite(pd)) {
       punkDriftEl.value = String(M.clamp(Math.round(pd), 0, 100));
     }
+    const br = Math.round(Number(p.get('bars')));
+    if (p.get('bars') !== null && [1, 2, 4, 8].indexOf(br) >= 0) bars = br;
+
     readPunkControls();
 
     // A link that carries punk knobs should show them.
@@ -1265,6 +1286,16 @@
     tempoTimer = setTimeout(() => {
       if (playing) restartTempo();
     }, 140);
+    writeHash();
+  });
+
+  // Bars set the loop length, so the graph rescales and a running loop restarts
+  // at the same point in the new, shorter or longer phrase.
+  barsEl.addEventListener('change', function () {
+    bars = M.clamp(Math.round(Number(barsEl.value)) || 4, 1, 16);
+    barsEl.value = String(bars);
+    if (evalFn) refresh();
+    if (playing) restartTempo();
     writeHash();
   });
 
@@ -1405,6 +1436,7 @@
   loadAudioPrefs();
   sizeCanvas();
   readHash();
+  barsEl.value = String(bars);
   syncMode();
   applyFormula();
   draw(null);

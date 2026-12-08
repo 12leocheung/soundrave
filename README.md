@@ -14,6 +14,7 @@ Type a math formula, press play, and hear it become a beat. The y-axis is pitch;
 - The graph is drawn on a canvas; the black portion is what has played, the grey part is what is coming.
 - The **what actually plays** strip under the graph compares the smooth formula with the pitch each 16th really produces — snapped notes in melodic mode, divided pulses in punk mode.
 - The **start here** row under the controls holds ready-made formulas: tapping one loads it and starts playing, so you never have to type anything to hear something. **surprise me** picks one at random.
+- **bars** sets how long the loop is: 1, 2, 4 or 8 bars. The x-axis runs from `0` to `4 × bars` beats, and the phrase starts again when the playhead reaches the end — so 8 bars plays twice as much of the formula as 4 does, and 1 bar repeats a single bar.
 - The first row is deliberately small — **play**, **share**, mode and volume. Tempo, scale, sound, drums, recording and the punk knobs live behind **more options**, which opens with one click and remembers nothing.
 
 ## Atari punk knobs
@@ -38,7 +39,7 @@ The **vol** slider sets the master level and **mute** silences everything withou
 
 ## Sharing
 
-The formula, mode, bpm, scale and punk knobs are mirrored into the URL hash, so any setup can be linked. **share** copies the current link; pasting it reopens the exact same sound.
+The formula, mode, bpm, bars, scale and punk knobs are mirrored into the URL hash, so any setup can be linked. **share** copies the current link; pasting it reopens the exact same sound.
 
 Everything is plain HTML/CSS/JS with no build step. Open `index.html` or visit the Pages URL.
 
