@@ -564,4 +564,11 @@ footer {
   .punkrow input[type="range"] { width: 84px; }
   .volgroup input[type="range"] { width: 96px; }
   #scope { height: 58px; }
+
+  /* Too narrow for label and caption side by side; stack them left-aligned. */
+  .scope-head {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 3px;
+  }
 }
