@@ -37,6 +37,7 @@
   const barsEl = document.getElementById('bars');
   const savePresetBtn = document.getElementById('savePreset');
   const presetsEl = document.getElementById('presets');
+  const editPresetsBtn = document.getElementById('editPresets');
   const advEl = document.getElementById('advanced');
   const punkRow = document.getElementById('punkRow');
   const punkWidthEl = document.getElementById('punkWidth');
@@ -737,7 +738,7 @@
   function prepareWorklet() {
     if (workletTried || !ac || !ac.audioWorklet) return Promise.resolve(workletReady);
     workletTried = true;
-    return ac.audioWorklet.addModule('punk-worklet.js?v=15')
+    return ac.audioWorklet.addModule('punk-worklet.js?v=16')
       .then(function () { workletReady = true; return true; })
       .catch(function () { workletReady = false; return false; });
   }
@@ -1327,14 +1328,26 @@
   const PRESET_MAX = 12;
   let presets = [];
   let presetTimer = 0;
+  let editing = false;
 
   function presetLabel(f) {
     const s = String(f || '').replace(/\s+/g, ' ').trim();
     return s.length > 18 ? s.slice(0, 17) + '\u2026' : s;
   }
 
+  function presetName(p) {
+    const n = typeof p.name === 'string' ? p.name.replace(/\s+/g, ' ').trim() : '';
+    return n || presetLabel(p.f);
+  }
+
+  // The name is cosmetic, so it is left out of the comparison.
+  function presetKey(p) {
+    return JSON.stringify([p.f, p.mode, p.bpm, p.bars, p.scale, p.tone, p.drums, p.pw, p.pt, p.pd]);
+  }
+
   function currentPreset() {
     return {
+      name: presetLabel(formulaEl.value),
       f: formulaEl.value,
       mode: modeEl.value,
       bpm: Number(bpmEl.value),
@@ -1372,35 +1385,107 @@
     presetTimer = setTimeout(function () { savePresetBtn.textContent = 'save this setup'; }, 1600);
   }
 
+  function moveButton(p, dir, disabled) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'preset-move';
+    b.textContent = dir < 0 ? '\u2039' : '\u203A';
+    b.disabled = disabled;
+    b.setAttribute('aria-label', dir < 0 ? 'move earlier' : 'move later');
+    b.addEventListener('click', function () { movePreset(p, dir); });
+    return b;
+  }
+
+  function movePreset(p, dir) {
+    const at = presets.indexOf(p);
+    const to = at + dir;
+    if (at < 0 || to < 0 || to >= presets.length) return;
+    presets.splice(to, 0, presets.splice(at, 1)[0]);
+    writePresets();
+    renderPresets();
+    const chip = presetsEl.children[to];
+    const btn = chip && chip.querySelector('.preset-move:not(:disabled)');
+    if (btn) btn.focus();
+  }
+
+  function beginRename(chip, p, nameBtn) {
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.className = 'preset-input';
+    input.value = presetName(p);
+    input.maxLength = 28;
+    input.setAttribute('aria-label', 'preset name');
+    chip.replaceChild(input, nameBtn);
+    input.focus();
+    input.select();
+
+    let settled = false;
+    // Swap the field back for the chip button rather than re-rendering the
+    // row, so a click on the neighbouring arrows is not swallowed by the blur.
+    function finish(keep, refocus) {
+      if (settled) return;
+      settled = true;
+      if (keep) {
+        const v = input.value.replace(/\s+/g, ' ').trim().slice(0, 28);
+        if (v) p.name = v;
+        else delete p.name;
+        writePresets();
+      }
+      chip.replaceChild(nameBtn, input);
+      nameBtn.textContent = presetName(p);
+      nameBtn.title = 'rename ' + presetName(p);
+      const del = chip.querySelector('.preset-del');
+      if (del) del.setAttribute('aria-label', 'delete preset ' + presetName(p));
+      if (refocus) nameBtn.focus();
+    }
+
+    input.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Enter') { ev.preventDefault(); finish(true, true); }
+      else if (ev.key === 'Escape') { ev.preventDefault(); finish(false, true); }
+    });
+    input.addEventListener('blur', function () { finish(true, false); });
+  }
+
   function renderPresets() {
     presetsEl.textContent = '';
+    if (presets.length === 0) editing = false;
     presetsEl.hidden = presets.length === 0;
+    editPresetsBtn.hidden = presets.length === 0;
+    editPresetsBtn.textContent = editing ? 'done' : 'edit presets';
+    editPresetsBtn.setAttribute('aria-pressed', editing ? 'true' : 'false');
 
-    presets.forEach(function (p) {
+    presets.forEach(function (p, i) {
       const chip = document.createElement('span');
       chip.className = 'preset';
 
+      if (editing) chip.appendChild(moveButton(p, -1, i === 0));
+
       const load = document.createElement('button');
       load.type = 'button';
-      load.className = 'preset-load';
-      load.textContent = presetLabel(p.f);
-      load.title = p.f;
-      load.addEventListener('click', function () { applyPreset(p); });
+      load.className = editing ? 'preset-load preset-name' : 'preset-load';
+      load.textContent = presetName(p);
+      load.title = editing ? 'rename ' + presetName(p) : p.f;
+      load.addEventListener('click', function () {
+        if (editing) beginRename(chip, p, load);
+        else applyPreset(p);
+      });
+      chip.appendChild(load);
+
+      if (editing) chip.appendChild(moveButton(p, 1, i === presets.length - 1));
 
       const del = document.createElement('button');
       del.type = 'button';
       del.className = 'preset-del';
       del.textContent = '\u00D7';
-      del.setAttribute('aria-label', 'delete preset ' + presetLabel(p.f));
+      del.setAttribute('aria-label', 'delete preset ' + presetName(p));
       del.addEventListener('click', function () {
         const at = presets.indexOf(p);
         if (at >= 0) presets.splice(at, 1);
         writePresets();
         renderPresets();
       });
-
-      chip.appendChild(load);
       chip.appendChild(del);
+
       presetsEl.appendChild(chip);
     });
   }
@@ -1442,8 +1527,8 @@
       return;
     }
     const cfg = currentPreset();
-    const key = JSON.stringify(cfg);
-    if (presets.some(function (p) { return JSON.stringify(p) === key; })) {
+    const key = presetKey(cfg);
+    if (presets.some(function (p) { return presetKey(p) === key; })) {
       flashSave('already saved');
       return;
     }
@@ -1452,6 +1537,15 @@
     writePresets();
     renderPresets();
     flashSave('saved');
+  });
+
+  editPresetsBtn.addEventListener('click', function () {
+    editing = !editing;
+    renderPresets();
+    if (editing) {
+      const first = presetsEl.querySelector('.preset-name');
+      if (first) first.focus();
+    }
   });
 
   readPresets();

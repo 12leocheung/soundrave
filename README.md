@@ -27,7 +27,9 @@ Shown in punk mode, under **more options**:
 
 ## Saved presets
 
-**save this setup** stores the formula, mode, bpm, bars, scale, sound, drums and punk knobs in the browser only — nothing is uploaded and presets do not travel in share links. Saved setups appear as chips beside the button: tap one to restore all of it and start playing, or press the `×` on a chip to forget it. Up to 12 are kept, an identical setup is not saved twice, and a formula with an error is refused.
+**save this setup** stores the formula, mode, bpm, bars, scale, sound, drums and punk knobs in the browser only — nothing is uploaded and presets do not travel in share links. Saved setups appear as chips: tap one to restore all of it and start playing, or press the `×` on a chip to forget it. Up to 12 are kept, an identical setup is not saved twice, and a formula with an error is refused.
+
+**edit presets** (shown once you have one) turns the chips into an editing row: `‹` and `›` move a preset earlier or later, and tapping its name turns it into a text field — type a new name and press Enter, or Escape to leave it alone. Names default to the formula; clearing the name puts the formula back. Order and names are saved with the presets, and the edit row closes on **done**.
 
 ## Dark mode
 

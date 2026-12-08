@@ -561,8 +561,10 @@ h3 {
 }
 
 .presetrow .pills { margin-top: 0; }
+.presetrow .more { margin: 0; }
 
-#savePreset::after { content: none; }
+#savePreset::after,
+#editPresets::after { content: none; }
 
 .preset {
   display: inline-flex;
@@ -606,7 +608,45 @@ h3 {
 .preset-del:hover { background: var(--soft); }
 .preset-del:hover { color: var(--ink); }
 .preset-load:focus-visible,
-.preset-del:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.preset-del:focus-visible,
+.preset-move:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+/* edit mode: reorder arrows and the rename field */
+
+.preset-name {
+  cursor: text;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+}
+
+.preset-move {
+  appearance: none;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+  line-height: 1;
+  padding: 6px 8px;
+  cursor: pointer;
+}
+
+.preset-move:hover:not(:disabled) { background: var(--soft); color: var(--ink); }
+.preset-move:disabled { opacity: 0.22; cursor: default; }
+
+.preset-input {
+  width: 150px;
+  max-width: 100%;
+  border: 0;
+  border-radius: 999px;
+  background: var(--soft);
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: 13px;
+  padding: 6px 12px;
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
 
 footer {
   margin-top: 56px;
