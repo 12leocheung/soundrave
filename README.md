@@ -35,6 +35,10 @@ Shown in punk mode, under **more options**:
 
 The **dark** button in the top right flips the whole page, canvas included, and the choice is remembered. Until you press it, the page follows your system setting and keeps following it if the system changes. Without JavaScript the page stays on the light theme.
 
+## Swing
+
+**swing** (under more options) delays every second 16th note. At 0 the notes are evenly spaced; as you raise it the pairs stretch towards a 2:1 triplet shuffle, which is full swing at 100. The drums keep the straight 8th-note pulse for the 16ths to shuffle against. The amount travels in share links as `swing` and is saved with presets.
+
 ## Volume and mute
 
 The **vol** slider sets the master level and **mute** silences everything without losing the setting. Both are remembered in the browser only, so a shared link never changes someone else's volume.

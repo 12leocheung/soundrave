@@ -19,6 +19,8 @@
   const playBtn = document.getElementById('play');
   const bpmEl = document.getElementById('bpm');
   const bpmOut = document.getElementById('bpmValue');
+  const swingEl = document.getElementById('swing');
+  const swingOut = document.getElementById('swingValue');
   const modeEl = document.getElementById('mode');
   const scaleEl = document.getElementById('scale');
   const toneEl = document.getElementById('tone');
@@ -738,7 +740,7 @@
   function prepareWorklet() {
     if (workletTried || !ac || !ac.audioWorklet) return Promise.resolve(workletReady);
     workletTried = true;
-    return ac.audioWorklet.addModule('punk-worklet.js?v=17')
+    return ac.audioWorklet.addModule('punk-worklet.js?v=19')
       .then(function () { workletReady = true; return true; })
       .catch(function () { workletReady = false; return false; });
   }
@@ -926,14 +928,25 @@
     }
   }
 
+  // Swing holds back every second 16th. At 100 the pair lands on the 2/3
+  // of the beat that a shuffled triplet would use, so it is a full shuffle.
+  function swingBeats() {
+    return (1 / SPB) * (M.clamp(Number(swingEl.value), 0, 100) / 100) / 3;
+  }
+
+  function stepBeats(n) {
+    return n / SPB + (Math.abs(n % 2) === 1 ? swingBeats() : 0);
+  }
+
   function scheduleAhead() {
     if (!playing || !ac) return;
     const horizon = ac.currentTime + 0.14;
+    const secPerBeat = 60 / Number(bpmEl.value);
     let guard = 0;
     while (nextStepTime < horizon && guard++ < 256) {
       scheduleStep(stepCursor, nextStepTime);
       stepCursor += 1;
-      nextStepTime += 60 / Number(bpmEl.value) / SPB;
+      nextStepTime = originTime + stepBeats(stepCursor) * secPerBeat;
     }
   }
 
@@ -1021,7 +1034,7 @@
     originBeat = b;
     originTime = ac.currentTime + 0.05;
     stepCursor = Math.ceil(b * SPB);
-    nextStepTime = originTime + (stepCursor / SPB - b) * (60 / bpm);
+    nextStepTime = originTime + Math.max(0, stepBeats(stepCursor) - b) * (60 / bpm);
     schedTimer = setInterval(scheduleAhead, 25);
     scheduleAhead();
   }
@@ -1154,6 +1167,7 @@
     p.set('f', formulaEl.value);
     p.set('mode', modeEl.value);
     p.set('bpm', bpmEl.value);
+    p.set('swing', swingEl.value);
     p.set('bars', String(bars));
     p.set('scale', scaleEl.value);
     if (modeEl.value === 'punk') {
@@ -1191,6 +1205,12 @@
 
     const sc = p.get('scale');
     if (sc && M.SCALES[sc]) scaleEl.value = sc;
+
+    const sw = Math.round(Number(p.get('swing')));
+    if (p.get('swing') !== null && Number.isFinite(sw)) {
+      swingEl.value = String(M.clamp(sw, 0, 100));
+      swingOut.textContent = swingEl.value;
+    }
 
     const pw = Number(p.get('pw'));
     if (p.get('pw') !== null && Number.isFinite(pw)) {
@@ -1283,6 +1303,15 @@
     }
   });
 
+  swingEl.addEventListener('input', () => {
+    swingOut.textContent = swingEl.value;
+    clearTimeout(tempoTimer);
+    tempoTimer = setTimeout(() => {
+      if (playing) restartTempo();
+    }, 140);
+    writeHash();
+  });
+
   bpmEl.addEventListener('input', () => {
     bpmOut.textContent = bpmEl.value;
     clearTimeout(tempoTimer);
@@ -1345,7 +1374,7 @@
 
   // The name is cosmetic, so it is left out of the comparison.
   function presetKey(p) {
-    return JSON.stringify([p.f, p.mode, p.bpm, p.bars, p.scale, p.tone, p.drums, p.pw, p.pt, p.pd]);
+    return JSON.stringify([p.f, p.mode, p.bpm, Number(p.sw) || 0, p.bars, p.scale, p.tone, p.drums, p.pw, p.pt, p.pd]);
   }
 
   function currentPreset() {
@@ -1354,6 +1383,7 @@
       f: formulaEl.value,
       mode: modeEl.value,
       bpm: Number(bpmEl.value),
+      sw: Number(swingEl.value),
       bars: bars,
       scale: scaleEl.value,
       tone: toneEl.value,
@@ -1566,6 +1596,10 @@
       bpmEl.value = String(bpm);
       bpmOut.textContent = String(bpm);
     }
+
+    const sw = Number(p.sw);
+    swingEl.value = String(M.clamp(Math.round(Number.isFinite(sw) ? sw : 0), 0, 100));
+    swingOut.textContent = swingEl.value;
 
     const b = Number(p.bars);
     bars = [1, 2, 4, 8].indexOf(b) >= 0 ? b : 4;

@@ -247,6 +247,8 @@ kbd {
 
 output { display: inline-block; min-width: 26px; color: var(--ink); }
 
+.outunit { display: inline-flex; align-items: baseline; }
+
 input[type="range"] {
   appearance: none;
   -webkit-appearance: none;
