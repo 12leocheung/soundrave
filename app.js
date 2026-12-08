@@ -28,6 +28,8 @@
   const volEl = document.getElementById('vol');
   const volOut = document.getElementById('volOut');
   const muteBtn = document.getElementById('mute');
+  const moreBtn = document.getElementById('more');
+  const advEl = document.getElementById('advanced');
   const punkRow = document.getElementById('punkRow');
   const punkWidthEl = document.getElementById('punkWidth');
   const punkWidthOut = document.getElementById('punkWidthOut');
@@ -720,7 +722,7 @@
   function prepareWorklet() {
     if (workletTried || !ac || !ac.audioWorklet) return Promise.resolve(workletReady);
     workletTried = true;
-    return ac.audioWorklet.addModule('punk-worklet.js?v=9')
+    return ac.audioWorklet.addModule('punk-worklet.js?v=10')
       .then(function () { workletReady = true; return true; })
       .catch(function () { workletReady = false; return false; });
   }
@@ -1082,6 +1084,20 @@
     if (evalFn) refresh();
   }
 
+  /* ---------------- more options ---------------- */
+
+  // The first row is the whole instrument for a new visitor; everything that
+  // changes the sound lives one click away.
+  function setAdvanced(open) {
+    advEl.hidden = !open;
+    moreBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    moreBtn.textContent = open ? 'fewer options' : 'more options';
+  }
+
+  moreBtn.addEventListener('click', function () {
+    setAdvanced(advEl.hidden);
+  });
+
   /* ---------------- punk knobs ---------------- */
 
   function readPunkControls() {
@@ -1168,6 +1184,11 @@
       punkDriftEl.value = String(M.clamp(Math.round(pd), 0, 100));
     }
     readPunkControls();
+
+    // A link that carries punk knobs should show them.
+    if (modeEl.value === 'punk' && (p.get('pw') !== null || p.get('pt') !== null || p.get('pd') !== null)) {
+      setAdvanced(true);
+    }
   }
 
   function copyLink() {

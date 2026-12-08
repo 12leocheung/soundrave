@@ -14,10 +14,11 @@ Type a math formula, press play, and hear it become a beat. The y-axis is pitch;
 - The graph is drawn on a canvas; the black portion is what has played, the grey part is what is coming.
 - The **what actually plays** strip under the graph compares the smooth formula with the pitch each 16th really produces — snapped notes in melodic mode, divided pulses in punk mode.
 - The **start here** row under the controls holds ready-made formulas: tapping one loads it and starts playing, so you never have to type anything to hear something. **surprise me** picks one at random.
+- The first row is deliberately small — **play**, **share**, mode and volume. Tempo, scale, sound, drums, recording and the punk knobs live behind **more options**, which opens with one click and remembers nothing.
 
 ## Atari punk knobs
 
-Shown only in punk mode:
+Shown in punk mode, under **more options**:
 
 - **width** — the monostable pulse width in ms. The longer the pulse, the more triggers get swallowed, so the tone drops in coarser steps.
 - **tune** — shifts the whole tone up or down in semitones without touching the formula.

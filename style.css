@@ -326,6 +326,35 @@ select:disabled { opacity: 0.35; cursor: not-allowed; }
 .check.off { opacity: 0.4; }
 .check input:disabled { cursor: not-allowed; }
 
+/* ---------- more options ---------- */
+
+.more {
+  align-self: flex-start;
+  margin-top: -2px;
+  padding: 1px 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.more::after { content: " +"; }
+.more[aria-expanded="true"]::after { content: " \2212"; }
+.more:hover { color: var(--ink); }
+.more:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+
+.adv {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.adv[hidden] { display: none; }
+
 /* ---------- atari punk knobs ---------- */
 
 .punkrow {

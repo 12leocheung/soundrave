@@ -14,7 +14,7 @@
   <title>soundrave</title>
   <meta name="description" content="Type a math formula, press play, and hear the wave become a beat.">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23111'/%3E%3Cpath d='M4 17c3-9 5-9 8 0s5 9 8 0 5-9 8 0' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="style.css?v=9">
+  <link rel="stylesheet" href="style.css?v=10">
 </head>
 <body>
 <main class="wrap">
@@ -38,12 +38,6 @@
         <button class="btn" id="play" type="button">&#9654; play</button>
         <span class="hint">or hit <kbd>space</kbd></span>
         <button class="btn ghost" id="share" type="button">share</button>
-        <button class="btn ghost" id="rec" type="button" hidden>record</button>
-
-        <div class="ctrl">
-          <label for="bpm">bpm <output id="bpmValue">120</output></label>
-          <input id="bpm" type="range" min="60" max="180" step="1" value="120">
-        </div>
 
         <div class="ctrl">
           <label for="mode">mode</label>
@@ -52,23 +46,6 @@
             <option value="punk">atari punk</option>
           </select>
         </div>
-      </div>
-
-      <div class="crow">
-        <div class="ctrl">
-          <label for="scale">scale</label>
-          <select id="scale"></select>
-        </div>
-
-        <div class="ctrl">
-          <label for="tone">sound</label>
-          <select id="tone"></select>
-        </div>
-
-        <label class="check" for="beat">
-          <input id="beat" type="checkbox" checked>
-          <span>drums</span>
-        </label>
 
         <div class="ctrl">
           <label for="vol">vol <output id="volOut">85</output></label>
@@ -78,20 +55,48 @@
         <button class="btn ghost" id="mute" type="button" aria-pressed="false">mute</button>
       </div>
 
-      <div class="crow punkrow" id="punkRow" hidden>
-        <div class="ctrl">
-          <label for="punkWidth">width <output id="punkWidthOut">1.6</output>ms</label>
-          <input id="punkWidth" type="range" min="0.4" max="4" step="0.1" value="1.6">
+      <button class="more" id="more" type="button" aria-expanded="false" aria-controls="advanced">more options</button>
+
+      <div class="adv" id="advanced" hidden>
+        <div class="crow">
+          <div class="ctrl">
+            <label for="bpm">bpm <output id="bpmValue">120</output></label>
+            <input id="bpm" type="range" min="60" max="180" step="1" value="120">
+          </div>
+
+          <div class="ctrl">
+            <label for="scale">scale</label>
+            <select id="scale"></select>
+          </div>
+
+          <div class="ctrl">
+            <label for="tone">sound</label>
+            <select id="tone"></select>
+          </div>
+
+          <label class="check" for="beat">
+            <input id="beat" type="checkbox" checked>
+            <span>drums</span>
+          </label>
+
+          <button class="btn ghost" id="rec" type="button" hidden>record</button>
         </div>
 
-        <div class="ctrl">
-          <label for="punkTune">tune <output id="punkTuneOut">0</output>st</label>
-          <input id="punkTune" type="range" min="-12" max="12" step="1" value="0">
-        </div>
+        <div class="crow punkrow" id="punkRow" hidden>
+          <div class="ctrl">
+            <label for="punkWidth">width <output id="punkWidthOut">1.6</output>ms</label>
+            <input id="punkWidth" type="range" min="0.4" max="4" step="0.1" value="1.6">
+          </div>
 
-        <div class="ctrl">
-          <label for="punkDrift">drift <output id="punkDriftOut">50</output>%</label>
-          <input id="punkDrift" type="range" min="0" max="100" step="1" value="50">
+          <div class="ctrl">
+            <label for="punkTune">tune <output id="punkTuneOut">0</output>st</label>
+            <input id="punkTune" type="range" min="-12" max="12" step="1" value="0">
+          </div>
+
+          <div class="ctrl">
+            <label for="punkDrift">drift <output id="punkDriftOut">50</output>%</label>
+            <input id="punkDrift" type="range" min="0" max="100" step="1" value="50">
+          </div>
         </div>
       </div>
     </div>
@@ -132,7 +137,7 @@
 
   <footer>built with the web audio api &middot; no samples, just math</footer>
 </main>
-<script src="math.js?v=9"></script>
-<script src="app.js?v=9"></script>
+<script src="math.js?v=10"></script>
+<script src="app.js?v=10"></script>
 </body>
 </html>
